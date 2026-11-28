@@ -1,0 +1,688 @@
+<title>Cleveland Clinic Security Audit</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: sticky audit console header + tabbed views; checklist grouped by functional domain, report ranked by urgency then risk */
+:root{
+  --bg:#F3F6F5; --surface:#FFFFFF; --sunk:#E8EEEC; --ink:#13201E; --muted:#56655F; --line:#D3DDD9;
+  --accent:#0B5D57; --accent-soft:#DDEFEB; --accent-ink:#FFFFFF;
+  --high:#B4232A; --high-soft:#FBE3E2; --med:#9A5B00; --med-soft:#FCEBCF; --low:#2F6B3A; --low-soft:#DDF0E0;
+  --met:#2F6B3A; --part:#9A5B00; --gap:#B4232A;
+  --f-body:"IBM Plex Sans","IBM Plex Sans Arabic",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-ar:"IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  --r:10px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0E1513; --surface:#16201E; --sunk:#1C2826; --ink:#E4ECE9; --muted:#9AABA5; --line:#2A3835;
+  --accent:#5FC2B6; --accent-soft:#163430; --accent-ink:#06201D;
+  --high:#FF8A84; --high-soft:#3A1A1B; --med:#F2B45A; --med-soft:#33260F; --low:#86CF92; --low-soft:#16301B;
+  --met:#86CF92; --part:#F2B45A; --gap:#FF8A84; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0E1513; --surface:#16201E; --sunk:#1C2826; --ink:#E4ECE9; --muted:#9AABA5; --line:#2A3835;
+  --accent:#5FC2B6; --accent-soft:#163430; --accent-ink:#06201D;
+  --high:#FF8A84; --high-soft:#3A1A1B; --med:#F2B45A; --med-soft:#33260F; --low:#86CF92; --low-soft:#16301B;
+  --met:#86CF92; --part:#F2B45A; --gap:#FF8A84; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.55}
+html[dir="rtl"] body{font-family:var(--f-ar)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px;padding-block:14px 10px}
+.brand{display:flex;flex-direction:column;min-width:0;flex:1 1 280px}
+.eyebrow{font-family:var(--f-mono);font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+html[dir="rtl"] .eyebrow{letter-spacing:0}
+h1{font-size:clamp(19px,2.4vw,24px);margin:2px 0 0;font-weight:700;text-wrap:balance}
+.top-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.meter{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.bar{width:140px;height:8px;border-radius:99px;background:var(--sunk);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+nav.tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:0}
+nav.tabs button{border:0;background:none;color:var(--muted);font:inherit;font-weight:600;font-size:14px;padding:10px 14px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+nav.tabs button[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.btn{font:inherit;font-size:13.5px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--ink);padding:7px 12px;border-radius:8px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.danger{color:var(--high)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding-block:20px 60px}
+.intro{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:18px;margin-bottom:18px}
+@media (max-width:820px){.intro{grid-template-columns:1fr}}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.panel h2{font-size:15px;margin:0 0 6px}
+.panel p{margin:0 0 6px;color:var(--muted);font-size:14px}
+.scale{display:grid;grid-template-columns:auto 1fr;gap:6px 10px;font-size:13px;align-items:center}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:4px 0 16px}
+.toolbar select,.toolbar input[type=search]{font:inherit;font-size:14px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);min-width:0}
+.toolbar input[type=search]{flex:1 1 200px}
+.toggle{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);cursor:pointer}
+.count{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.domain{margin:26px 0 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px}
+.domain h2{font-size:18px;margin:0}
+.domain .meta{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.items{display:grid;gap:12px}
+.item{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);display:grid;grid-template-columns:150px minmax(0,1fr);overflow:hidden}
+@media (max-width:700px){.item{grid-template-columns:1fr}}
+.item .side{background:var(--sunk);padding:14px;display:flex;flex-direction:column;gap:8px;border-inline-end:1px solid var(--line)}
+@media (max-width:700px){.item .side{flex-direction:row;flex-wrap:wrap;align-items:center;border-inline-end:0;border-bottom:1px solid var(--line)}}
+.iid{font-family:var(--f-mono);font-weight:600;font-size:14px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.r-H{background:var(--high-soft);color:var(--high)} .r-M{background:var(--med-soft);color:var(--med)} .r-L{background:var(--low-soft);color:var(--low)}
+.u-pill{background:var(--accent-soft);color:var(--accent)}
+.owner{font-size:12px;color:var(--muted)}
+.body{padding:14px 18px;min-width:0;display:grid;gap:10px}
+.tldr{font-weight:600;font-size:15.5px;margin:0}
+.lbl{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:3px;display:block}
+html[dir="rtl"] .lbl{letter-spacing:0;font-family:var(--f-ar);font-weight:600}
+.q{margin:0;padding:10px 12px;background:var(--accent-soft);border-radius:8px;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-family:var(--f-mono);font-size:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:6px;padding:3px 8px;cursor:pointer}
+.chip:hover{border-color:var(--accent);color:var(--accent)}
+.chip b{font-weight:600;color:var(--muted)}
+ul.acts{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+ul.acts label{display:flex;gap:9px;align-items:flex-start;font-size:14px;cursor:pointer}
+ul.acts input{margin-top:4px;accent-color:var(--accent);flex:none}
+ul.acts input:checked + span{color:var(--muted);text-decoration:line-through}
+.just{font-size:14px;color:var(--muted);margin:0}
+.status{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.status button{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);background:var(--surface);color:var(--muted);padding:5px 10px;border-radius:7px;cursor:pointer}
+.status button[aria-pressed="true"][data-v="met"]{background:var(--met);border-color:var(--met);color:var(--surface)}
+.status button[aria-pressed="true"][data-v="partial"]{background:var(--part);border-color:var(--part);color:var(--surface)}
+.status button[aria-pressed="true"][data-v="notmet"]{background:var(--gap);border-color:var(--gap);color:var(--surface)}
+.status button[aria-pressed="true"][data-v="na"]{background:var(--sunk);color:var(--ink)}
+textarea.note{font:inherit;font-size:14px;width:100%;min-height:38px;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);resize:vertical}
+.item.is-met{opacity:.72}
+.stripe-met{box-shadow:inset 4px 0 0 var(--met)} .stripe-partial{box-shadow:inset 4px 0 0 var(--part)} .stripe-notmet{box-shadow:inset 4px 0 0 var(--gap)}
+html[dir="rtl"] .stripe-met{box-shadow:inset -4px 0 0 var(--met)} html[dir="rtl"] .stripe-partial{box-shadow:inset -4px 0 0 var(--part)} html[dir="rtl"] .stripe-notmet{box-shadow:inset -4px 0 0 var(--gap)}
+.empty{padding:28px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r)}
+/* report */
+.rep-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:16px}
+@media (max-width:700px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.stat .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .t{font-size:12.5px;color:var(--muted)}
+.tier{margin:20px 0 8px;font-size:16px;display:flex;gap:10px;align-items:center}
+.rrow{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 16px;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;margin-bottom:8px}
+.rank{font-family:var(--f-mono);font-size:20px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.rrow h3{margin:0;font-size:15px}
+.rmeta{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0;align-items:center;font-size:12.5px;color:var(--muted)}
+.rrow ul{margin:4px 0 0;padding-inline-start:18px;font-size:14px}
+/* team & standards */
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.grid2{grid-template-columns:1fr}}
+.member input{font:inherit;font-weight:700;font-size:16px;border:0;border-bottom:1px dashed var(--line);background:none;color:var(--ink);width:100%;padding:2px 0}
+.member ul{margin:8px 0 0;padding-inline-start:18px;font-size:14px;color:var(--muted)}
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:start;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--sunk)}
+td.mono{font-family:var(--f-mono);white-space:nowrap}
+/* modal */
+.scrim{position:fixed;inset:0;background:rgba(10,18,16,.55);z-index:20;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:var(--surface);color:var(--ink);border-radius:12px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:20px 22px;border:1px solid var(--line)}
+.modal h3{margin:4px 0 10px;font-size:17px}
+.modal blockquote{margin:0 0 12px;padding:12px 14px;background:var(--sunk);border-inline-start:3px solid var(--accent);border-radius:6px;font-size:14px;direction:ltr;text-align:left}
+.modal .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-top:8px}
+a{color:var(--accent)}
+.note-small{font-size:12.5px;color:var(--muted)}
+.toast{position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:8px;font-size:14px;z-index:30}
+@media (prefers-reduced-motion:no-preference){.item{transition:opacity .2s}}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="top-row">
+      <div class="brand">
+        <span class="eyebrow" data-i="eyebrow"></span>
+        <h1 data-i="title"></h1>
+      </div>
+      <div class="meter" id="meter"></div>
+      <div class="top-actions">
+        <button class="btn" id="langBtn" type="button">العربية</button>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="checklist" aria-selected="true" data-i="tabChecklist"></button>
+      <button role="tab" data-tab="report" aria-selected="false" data-i="tabReport"></button>
+      <button role="tab" data-tab="team" aria-selected="false" data-i="tabTeam"></button>
+      <button role="tab" data-tab="standards" aria-selected="false" data-i="tabStandards"></button>
+    </nav>
+  </div>
+</header>
+
+<noscript><div class="wrap" style="padding-block:24px"><div class="panel"><h2>JavaScript is off in this viewer</h2><p>This checklist needs JavaScript. On iPhone, the Files app and Quick Look preview HTML without running scripts. Open the published link in Safari instead, or host this file on GitHub Pages.</p></div></div></noscript>
+<main class="wrap">
+  <section id="view-checklist">
+    <div class="intro">
+      <div class="panel">
+        <h2 data-i="engTitle"></h2>
+        <p data-i="engBody"></p>
+        <p data-i="engHow"></p>
+      </div>
+      <div class="panel">
+        <h2 data-i="scaleTitle"></h2>
+        <div class="scale" id="scale"></div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <input type="search" id="q" data-ph="search">
+      <select id="fDomain"></select>
+      <select id="fOwner"></select>
+      <select id="fRisk"></select>
+      <label class="toggle"><input type="checkbox" id="hideMet"> <span data-i="hideMet"></span></label>
+      <span class="count" id="count"></span>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <section id="view-report" hidden>
+    <div class="rep-head">
+      <div>
+        <h2 style="margin:0;font-size:20px" data-i="repTitle"></h2>
+        <p class="note-small" style="margin:4px 0 0" data-i="repSub"></p>
+      </div>
+      <div class="top-actions">
+        <label class="toggle"><input type="checkbox" id="inclNA"> <span data-i="inclNA"></span></label>
+        <button class="btn primary" id="copyRep" type="button" data-i="copyRep"></button>
+        <button class="btn" id="copyCsv" type="button" data-i="copyCsv"></button>
+      </div>
+    </div>
+    <div class="summary" id="summary"></div>
+    <div id="report"></div>
+    <textarea id="copyBuf" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px"></textarea>
+  </section>
+
+  <section id="view-team" hidden>
+    <div class="panel" style="margin-bottom:14px">
+      <h2 data-i="teamTitle"></h2>
+      <p data-i="teamBody"></p>
+      <div class="top-actions" style="margin-top:10px">
+        <button class="btn" id="sampleBtn" type="button" data-i="sample"></button>
+        <button class="btn danger" id="resetBtn" type="button" data-i="reset"></button>
+      </div>
+    </div>
+    <div class="grid2" id="team"></div>
+  </section>
+
+  <section id="view-standards" hidden>
+    <div class="panel" style="margin-bottom:14px">
+      <h2 data-i="stdTitle"></h2>
+      <p data-i="stdBody"></p>
+    </div>
+    <div class="tbl-wrap"><table id="stdTable"></table></div>
+  </section>
+</main>
+<div id="modalRoot"></div>
+
+<script>
+/* ---------- Standards library (text verified against primary sources, Nov 2026) ---------- */
+const ECFR = s => "https://www.ecfr.gov/current/title-45/section-164." + s;
+const CSF_URL = "https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf";
+const ISO_URL = "https://www.iso.org/standard/27001";
+const HICP_URL = "https://hhscyber.hhs.gov/Documents/HICP/HICP-Main-508.pdf";
+const H = "HIPAA Security Rule, 45 CFR ";
+const REFS = {
+ "H306d":{fw:"HIPAA",code:"§164.306(d)(3)",name:H+"§164.306(d)(3) — Addressable specifications",url:ECFR("306#p-164.306(d)(3)"),text:"When a standard ... includes addressable implementation specifications, a covered entity or business associate must— (i) Assess whether each implementation specification is a reasonable and appropriate safeguard in its environment ...; and (ii) ... (A) Implement the implementation specification if reasonable and appropriate; or (B) If implementing the implementation specification is not reasonable and appropriate— (1) Document why it would not be reasonable and appropriate ...; and (2) Implement an equivalent alternative measure if reasonable and appropriate."},
+ "H308a1A":{fw:"HIPAA",code:"§164.308(a)(1)(ii)(A)",name:H+"§164.308(a)(1)(ii)(A) — Risk analysis (Required)",url:ECFR("308#p-164.308(a)(1)(ii)(A)"),text:"Risk analysis (Required). Conduct an accurate and thorough assessment of the potential risks and vulnerabilities to the confidentiality, integrity, and availability of electronic protected health information held by the covered entity or business associate."},
+ "H308a1B":{fw:"HIPAA",code:"§164.308(a)(1)(ii)(B)",name:H+"§164.308(a)(1)(ii)(B) — Risk management (Required)",url:ECFR("308#p-164.308(a)(1)(ii)(B)"),text:"Risk management (Required). Implement security measures sufficient to reduce risks and vulnerabilities to a reasonable and appropriate level to comply with § 164.306(a)."},
+ "H308a1C":{fw:"HIPAA",code:"§164.308(a)(1)(ii)(C)",name:H+"§164.308(a)(1)(ii)(C) — Sanction policy (Required)",url:ECFR("308#p-164.308(a)(1)(ii)(C)"),text:"Sanction policy (Required). Apply appropriate sanctions against workforce members who fail to comply with the security policies and procedures of the covered entity or business associate."},
+ "H308a1D":{fw:"HIPAA",code:"§164.308(a)(1)(ii)(D)",name:H+"§164.308(a)(1)(ii)(D) — Information system activity review (Required)",url:ECFR("308#p-164.308(a)(1)(ii)(D)"),text:"Information system activity review (Required). Implement procedures to regularly review records of information system activity, such as audit logs, access reports, and security incident tracking reports."},
+ "H308a2":{fw:"HIPAA",code:"§164.308(a)(2)",name:H+"§164.308(a)(2) — Assigned security responsibility",url:ECFR("308#p-164.308(a)(2)"),text:"Standard: Assigned security responsibility. Identify the security official who is responsible for the development and implementation of the policies and procedures required by this subpart for the covered entity or business associate."},
+ "H308a3B":{fw:"HIPAA",code:"§164.308(a)(3)(ii)(B)",name:H+"§164.308(a)(3)(ii)(B) — Workforce clearance procedure (Addressable)",url:ECFR("308#p-164.308(a)(3)(ii)(B)"),text:"Workforce clearance procedure (Addressable). Implement procedures to determine that the access of a workforce member to electronic protected health information is appropriate."},
+ "H308a3C":{fw:"HIPAA",code:"§164.308(a)(3)(ii)(C)",name:H+"§164.308(a)(3)(ii)(C) — Termination procedures (Addressable)",url:ECFR("308#p-164.308(a)(3)(ii)(C)"),text:"Termination procedures (Addressable). Implement procedures for terminating access to electronic protected health information when the employment of, or other arrangement with, a workforce member ends or as required by determinations made as specified in paragraph (a)(3)(ii)(B) of this section."},
+ "H308a4B":{fw:"HIPAA",code:"§164.308(a)(4)(ii)(B)",name:H+"§164.308(a)(4)(ii)(B) — Access authorization (Addressable)",url:ECFR("308#p-164.308(a)(4)(ii)(B)"),text:"Access authorization (Addressable). Implement policies and procedures for granting access to electronic protected health information, for example, through access to a workstation, transaction, program, process, or other mechanism."},
+ "H308a4C":{fw:"HIPAA",code:"§164.308(a)(4)(ii)(C)",name:H+"§164.308(a)(4)(ii)(C) — Access establishment and modification (Addressable)",url:ECFR("308#p-164.308(a)(4)(ii)(C)"),text:"Access establishment and modification (Addressable). Implement policies and procedures that, based upon the covered entity's or the business associate's access authorization policies, establish, document, review, and modify a user's right of access to a workstation, transaction, program, or process."},
+ "H308a5":{fw:"HIPAA",code:"§164.308(a)(5)(i), (ii)(A)",name:H+"§164.308(a)(5) — Security awareness and training",url:ECFR("308#p-164.308(a)(5)"),text:"(i) Standard: Security awareness and training. Implement a security awareness and training program for all members of its workforce (including management). (ii) Implementation specifications. Implement: (A) Security reminders (Addressable). Periodic security updates."},
+ "H308a5B":{fw:"HIPAA",code:"§164.308(a)(5)(ii)(B)",name:H+"§164.308(a)(5)(ii)(B) — Protection from malicious software (Addressable)",url:ECFR("308#p-164.308(a)(5)(ii)(B)"),text:"Protection from malicious software (Addressable). Procedures for guarding against, detecting, and reporting malicious software."},
+ "H308a5C":{fw:"HIPAA",code:"§164.308(a)(5)(ii)(C)",name:H+"§164.308(a)(5)(ii)(C) — Log-in monitoring (Addressable)",url:ECFR("308#p-164.308(a)(5)(ii)(C)"),text:"Log-in monitoring (Addressable). Procedures for monitoring log-in attempts and reporting discrepancies."},
+ "H308a6":{fw:"HIPAA",code:"§164.308(a)(6)(ii)",name:H+"§164.308(a)(6) — Security incident procedures",url:ECFR("308#p-164.308(a)(6)"),text:"(i) Standard: Security incident procedures. Implement policies and procedures to address security incidents. (ii) Implementation specification: Response and reporting (Required). Identify and respond to suspected or known security incidents; mitigate, to the extent practicable, harmful effects of security incidents that are known to the covered entity or business associate; and document security incidents and their outcomes."},
+ "H308a7A":{fw:"HIPAA",code:"§164.308(a)(7)(ii)(A)",name:H+"§164.308(a)(7)(ii)(A) — Data backup plan (Required)",url:ECFR("308#p-164.308(a)(7)(ii)(A)"),text:"Data backup plan (Required). Establish and implement procedures to create and maintain retrievable exact copies of electronic protected health information."},
+ "H308a7BC":{fw:"HIPAA",code:"§164.308(a)(7)(ii)(B)–(C)",name:H+"§164.308(a)(7)(ii)(B)–(C) — Disaster recovery & emergency mode operation (Required)",url:ECFR("308#p-164.308(a)(7)(ii)(B)"),text:"(B) Disaster recovery plan (Required). Establish (and implement as needed) procedures to restore any loss of data. (C) Emergency mode operation plan (Required). Establish (and implement as needed) procedures to enable continuation of critical business processes for protection of the security of electronic protected health information while operating in emergency mode."},
+ "H308a7DE":{fw:"HIPAA",code:"§164.308(a)(7)(ii)(D)–(E)",name:H+"§164.308(a)(7)(ii)(D)–(E) — Testing; criticality analysis (Addressable)",url:ECFR("308#p-164.308(a)(7)(ii)(D)"),text:"(D) Testing and revision procedures (Addressable). Implement procedures for periodic testing and revision of contingency plans. (E) Applications and data criticality analysis (Addressable). Assess the relative criticality of specific applications and data in support of other contingency plan components."},
+ "H308a8":{fw:"HIPAA",code:"§164.308(a)(8)",name:H+"§164.308(a)(8) — Evaluation",url:ECFR("308#p-164.308(a)(8)"),text:"Standard: Evaluation. Perform a periodic technical and nontechnical evaluation, based initially upon the standards implemented under this rule and, subsequently, in response to environmental or operational changes affecting the security of electronic protected health information, that establishes the extent to which a covered entity's or business associate's security policies and procedures meet the requirements of this subpart."},
+ "H308b":{fw:"HIPAA",code:"§164.308(b)(1), (b)(3)",name:H+"§164.308(b) — Business associate contracts",url:ECFR("308#p-164.308(b)(1)"),text:"(1) ... A covered entity may permit a business associate to create, receive, maintain, or transmit electronic protected health information on the covered entity's behalf only if the covered entity obtains satisfactory assurances, in accordance with § 164.314(a), that the business associate will appropriately safeguard the information. ... (3) Implementation specifications: Written contract or other arrangement (Required)."},
+ "H314a":{fw:"HIPAA",code:"§164.314(a)(2)(i)",name:H+"§164.314(a)(2)(i) — Business associate contract terms",url:ECFR("314#p-164.314(a)(2)(i)"),text:"Business associate contracts. The contract must provide that the business associate will— (A) Comply with the applicable requirements of this subpart; (B) ... ensure that any subcontractors that create, receive, maintain, or transmit electronic protected health information on behalf of the business associate agree to comply with the applicable requirements of this subpart ...; and (C) Report to the covered entity any security incident of which it becomes aware, including breaches of unsecured protected health information as required by § 164.410."},
+ "H310a":{fw:"HIPAA",code:"§164.310(a)(1), (a)(2)(ii)–(iii)",name:H+"§164.310(a) — Facility access controls",url:ECFR("310#p-164.310(a)(1)"),text:"(1) Standard: Facility access controls. Implement policies and procedures to limit physical access to its electronic information systems and the facility or facilities in which they are housed, while ensuring that properly authorized access is allowed. ... (ii) Facility security plan (Addressable). Implement policies and procedures to safeguard the facility and the equipment therein from unauthorized physical access, tampering, and theft. (iii) Access control and validation procedures (Addressable). Implement procedures to control and validate a person's access to facilities based on their role or function, including visitor control, and control of access to software programs for testing and revision."},
+ "H310a2iv":{fw:"HIPAA",code:"§164.310(a)(2)(iv)",name:H+"§164.310(a)(2)(iv) — Maintenance records (Addressable)",url:ECFR("310#p-164.310(a)(2)(iv)"),text:"Maintenance records (Addressable). Implement policies and procedures to document repairs and modifications to the physical components of a facility which are related to security (for example, hardware, walls, doors, and locks)."},
+ "H310bc":{fw:"HIPAA",code:"§164.310(b)–(c)",name:H+"§164.310(b)–(c) — Workstation use and security",url:ECFR("310#p-164.310(b)"),text:"(b) Standard: Workstation use. Implement policies and procedures that specify the proper functions to be performed, the manner in which those functions are to be performed, and the physical attributes of the surroundings of a specific workstation or class of workstation that can access electronic protected health information. (c) Standard: Workstation security. Implement physical safeguards for all workstations that access electronic protected health information, to restrict access to authorized users."},
+ "H310d2":{fw:"HIPAA",code:"§164.310(d)(2)(i)–(ii)",name:H+"§164.310(d)(2)(i)–(ii) — Disposal; Media re-use (Required)",url:ECFR("310#p-164.310(d)(2)(i)"),text:"(i) Disposal (Required). Implement policies and procedures to address the final disposition of electronic protected health information, and/or the hardware or electronic media on which it is stored. (ii) Media re-use (Required). Implement procedures for removal of electronic protected health information from electronic media before the media are made available for re-use."},
+ "H310d2iii":{fw:"HIPAA",code:"§164.310(d)(2)(iii)",name:H+"§164.310(d)(2)(iii) — Accountability (Addressable)",url:ECFR("310#p-164.310(d)(2)(iii)"),text:"Accountability (Addressable). Maintain a record of the movements of hardware and electronic media and any person responsible therefore."},
+ "H312a2i":{fw:"HIPAA",code:"§164.312(a)(2)(i)",name:H+"§164.312(a)(2)(i) — Unique user identification (Required)",url:ECFR("312#p-164.312(a)(2)(i)"),text:"Unique user identification (Required). Assign a unique name and/or number for identifying and tracking user identity."},
+ "H312a2ii":{fw:"HIPAA",code:"§164.312(a)(2)(ii)–(iii)",name:H+"§164.312(a)(2)(ii)–(iii) — Emergency access; Automatic logoff",url:ECFR("312#p-164.312(a)(2)(ii)"),text:"(ii) Emergency access procedure (Required). Establish (and implement as needed) procedures for obtaining necessary electronic protected health information during an emergency. (iii) Automatic logoff (Addressable). Implement electronic procedures that terminate an electronic session after a predetermined time of inactivity."},
+ "H312a2iv":{fw:"HIPAA",code:"§164.312(a)(2)(iv)",name:H+"§164.312(a)(2)(iv) — Encryption and decryption (Addressable)",url:ECFR("312#p-164.312(a)(2)(iv)"),text:"Encryption and decryption (Addressable). Implement a mechanism to encrypt and decrypt electronic protected health information."},
+ "H312b":{fw:"HIPAA",code:"§164.312(b)",name:H+"§164.312(b) — Audit controls",url:ECFR("312#p-164.312(b)"),text:"Standard: Audit controls. Implement hardware, software, and/or procedural mechanisms that record and examine activity in information systems that contain or use electronic protected health information."},
+ "H312c":{fw:"HIPAA",code:"§164.312(c)(1)–(2)",name:H+"§164.312(c) — Integrity",url:ECFR("312#p-164.312(c)(1)"),text:"(1) Standard: Integrity. Implement policies and procedures to protect electronic protected health information from improper alteration or destruction. (2) Implementation specification: Mechanism to authenticate electronic protected health information (Addressable). Implement electronic mechanisms to corroborate that electronic protected health information has not been altered or destroyed in an unauthorized manner."},
+ "H312d":{fw:"HIPAA",code:"§164.312(d)",name:H+"§164.312(d) — Person or entity authentication",url:ECFR("312#p-164.312(d)"),text:"Standard: Person or entity authentication. Implement procedures to verify that a person or entity seeking access to electronic protected health information is the one claimed."},
+ "H312e":{fw:"HIPAA",code:"§164.312(e)(1)–(2)",name:H+"§164.312(e) — Transmission security",url:ECFR("312#p-164.312(e)(1)"),text:"(1) Standard: Transmission security. Implement technical security measures to guard against unauthorized access to electronic protected health information that is being transmitted over an electronic communications network. (2) ... (i) Integrity controls (Addressable). Implement security measures to ensure that electronically transmitted electronic protected health information is not improperly modified without detection until disposed of. (ii) Encryption (Addressable). Implement a mechanism to encrypt electronic protected health information whenever deemed appropriate."},
+ "H316":{fw:"HIPAA",code:"§164.316(a)–(b)",name:H+"§164.316 — Policies, procedures and documentation",url:ECFR("316"),text:"(a) Standard: Policies and procedures. Implement reasonable and appropriate policies and procedures to comply with the standards, implementation specifications, or other requirements of this subpart ... (b)(2)(i) Time limit (Required). Retain the documentation required by paragraph (b)(1) of this section for 6 years from the date of its creation or the date when it last was in effect, whichever is later. (ii) Availability (Required). Make documentation available to those persons responsible for implementing the procedures to which the documentation pertains. (iii) Updates (Required). Review documentation periodically, and update as needed, in response to environmental or operational changes affecting the security of the electronic protected health information."},
+ "HBN":{fw:"HIPAA",code:"§§164.404–164.410",name:"HIPAA Breach Notification Rule, 45 CFR §§164.404–164.410",url:ECFR("404"),text:"§164.404(b): notification to individuals \"without unreasonable delay and in no case later than 60 calendar days after discovery of a breach.\" §164.406(a): for a breach involving more than 500 residents of a State or jurisdiction, notify prominent media outlets serving that State or jurisdiction. §164.408(b)–(c): for 500 or more individuals, notify the Secretary (HHS) contemporaneously with individual notice; for fewer than 500, keep a log and notify the Secretary not later than 60 days after the end of each calendar year. §164.410(b): a business associate notifies the covered entity without unreasonable delay and no later than 60 calendar days after discovery."},
+ "H402":{fw:"HIPAA",code:"§164.402",name:"HIPAA Breach Notification Rule, 45 CFR §164.402 — Definition of unsecured PHI",url:ECFR("402"),text:"Unsecured protected health information means protected health information that is not rendered unusable, unreadable, or indecipherable to unauthorized persons through the use of a technology or methodology specified by the Secretary in the guidance issued under section 13402(h)(2) of Public Law 111-5."}
+};
+/* NIST CSF 2.0 subcategories (public-domain text, NIST CSWP 29, Appendix A) */
+const CSF = {
+ "GV.RM-06":["A standardized method for calculating, documenting, categorizing, and prioritizing cybersecurity risks is established and communicated",16],
+ "GV.RR-02":["Roles, responsibilities, and authorities related to cybersecurity risk management are established, communicated, understood, and enforced",17],
+ "GV.RR-04":["Cybersecurity is included in human resources practices",17],
+ "GV.PO-01":["Policy for managing cybersecurity risks is established based on organizational context, cybersecurity strategy, and priorities and is communicated and enforced",17],
+ "GV.PO-02":["Policy for managing cybersecurity risks is reviewed, updated, communicated, and enforced to reflect changes in requirements, threats, technology, and organizational mission",17],
+ "GV.SC-04":["Suppliers are known and prioritized by criticality",17],
+ "GV.SC-05":["Requirements to address cybersecurity risks in supply chains are established, prioritized, and integrated into contracts and other types of agreements with suppliers and other relevant third parties",18],
+ "GV.SC-06":["Planning and due diligence are performed to reduce risks before entering into formal supplier or other third-party relationships",18],
+ "GV.SC-07":["The risks posed by a supplier, their products and services, and other third parties are understood, recorded, prioritized, assessed, responded to, and monitored over the course of the relationship",18],
+ "GV.SC-08":["Relevant suppliers and other third parties are included in incident planning, response, and recovery activities",18],
+ "GV.SC-10":["Cybersecurity supply chain risk management plans include provisions for activities that occur after the conclusion of a partnership or service agreement",18],
+ "ID.AM-01":["Inventories of hardware managed by the organization are maintained",18],
+ "ID.AM-02":["Inventories of software, services, and systems managed by the organization are maintained",18],
+ "ID.AM-03":["Representations of the organization's authorized network communication and internal and external network data flows are maintained",18],
+ "ID.AM-04":["Inventories of services provided by suppliers are maintained",18],
+ "ID.AM-07":["Inventories of data and corresponding metadata for designated data types are maintained",18],
+ "ID.AM-08":["Systems, hardware, software, services, and data are managed throughout their life cycles",18],
+ "ID.RA-01":["Vulnerabilities in assets are identified, validated, and recorded",18],
+ "ID.RA-04":["Potential impacts and likelihoods of threats exploiting vulnerabilities are identified and recorded",19],
+ "ID.RA-05":["Threats, vulnerabilities, likelihoods, and impacts are used to understand inherent risk and inform risk response prioritization",19],
+ "ID.RA-06":["Risk responses are chosen, prioritized, planned, tracked, and communicated",19],
+ "ID.RA-10":["Critical suppliers are assessed prior to acquisition",19],
+ "ID.IM-01":["Improvements are identified from evaluations",19],
+ "ID.IM-02":["Improvements are identified from security tests and exercises, including those done in coordination with suppliers and relevant third parties",19],
+ "ID.IM-04":["Incident response plans and other cybersecurity plans that affect operations are established, communicated, maintained, and improved",19],
+ "PR.AA-01":["Identities and credentials for authorized users, services, and hardware are managed by the organization",19],
+ "PR.AA-03":["Users, services, and hardware are authenticated",19],
+ "PR.AA-05":["Access permissions, entitlements, and authorizations are defined in a policy, managed, enforced, and reviewed, and incorporate the principles of least privilege and separation of duties",20],
+ "PR.AA-06":["Physical access to assets is managed, monitored, and enforced commensurate with risk",20],
+ "PR.AT-01":["Personnel are provided with awareness and training so that they possess the knowledge and skills to perform general tasks with cybersecurity risks in mind",20],
+ "PR.AT-02":["Individuals in specialized roles are provided with awareness and training so that they possess the knowledge and skills to perform relevant tasks with cybersecurity risks in mind",20],
+ "PR.DS-01":["The confidentiality, integrity, and availability of data-at-rest are protected",20],
+ "PR.DS-02":["The confidentiality, integrity, and availability of data-in-transit are protected",20],
+ "PR.DS-10":["The confidentiality, integrity, and availability of data-in-use are protected",20],
+ "PR.DS-11":["Backups of data are created, protected, maintained, and tested",20],
+ "PR.PS-01":["Configuration management practices are established and applied",20],
+ "PR.PS-02":["Software is maintained, replaced, and removed commensurate with risk",20],
+ "PR.PS-03":["Hardware is maintained, replaced, and removed commensurate with risk",20],
+ "PR.PS-04":["Log records are generated and made available for continuous monitoring",20],
+ "PR.PS-05":["Installation and execution of unauthorized software are prevented",20],
+ "PR.IR-01":["Networks and environments are protected from unauthorized logical access and usage",20],
+ "PR.IR-03":["Mechanisms are implemented to achieve resilience requirements in normal and adverse situations",21],
+ "DE.CM-01":["Networks and network services are monitored to find potentially adverse events",21],
+ "DE.CM-02":["The physical environment is monitored to find potentially adverse events",21],
+ "DE.CM-03":["Personnel activity and technology usage are monitored to find potentially adverse events",21],
+ "DE.CM-06":["External service provider activities and services are monitored to find potentially adverse events",21],
+ "DE.CM-09":["Computing hardware and software, runtime environments, and their data are monitored to find potentially adverse events",21],
+ "RS.MA-01":["The incident response plan is executed in coordination with relevant third parties once an incident is declared",22],
+ "RS.MA-03":["Incidents are categorized and prioritized",22],
+ "RS.CO-02":["Internal and external stakeholders are notified of incidents",22],
+ "RC.RP-01":["The recovery portion of the incident response plan is executed once initiated from the incident response process",22],
+ "RC.RP-03":["The integrity of backups and other restoration assets is verified before using them for restoration",23]
+};
+for (const [k,[t,p]] of Object.entries(CSF)) REFS["CSF:"+k]={fw:"NIST CSF 2.0",code:k,name:"NIST Cybersecurity Framework 2.0 (CSWP 29), Subcategory "+k,url:CSF_URL+"#page="+(p+4),text:k+": "+t+".",page:p};
+/* ISO/IEC 27001:2022 Annex A control titles (full text is ISO-licensed) */
+const ISO = {"6.1.2":"Information security risk assessment (clause)","6.1.3":"Information security risk treatment (clause)","9.2":"Internal audit (clause)",
+"A.5.1":"Policies for information security","A.5.2":"Information security roles and responsibilities","A.5.9":"Inventory of information and other associated assets","A.5.12":"Classification of information","A.5.14":"Information transfer","A.5.15":"Access control","A.5.16":"Identity management","A.5.18":"Access rights","A.5.19":"Information security in supplier relationships","A.5.20":"Addressing information security within supplier agreements","A.5.21":"Managing information security in the ICT supply chain","A.5.22":"Monitoring, review and change management of supplier services","A.5.23":"Information security for use of cloud services","A.5.24":"Information security incident management planning and preparation","A.5.26":"Response to information security incidents","A.5.27":"Learning from information security incidents","A.5.29":"Information security during disruption","A.5.30":"ICT readiness for business continuity","A.5.35":"Independent review of information security","A.6.1":"Screening","A.6.3":"Information security awareness, education and training","A.6.4":"Disciplinary process","A.6.5":"Responsibilities after termination or change of employment","A.7.1":"Physical security perimeters","A.7.2":"Physical entry","A.7.4":"Physical security monitoring","A.7.7":"Clear desk and clear screen","A.7.10":"Storage media","A.7.14":"Secure disposal or re-use of equipment","A.8.1":"User endpoint devices","A.8.2":"Privileged access rights","A.8.5":"Secure authentication","A.8.7":"Protection against malware","A.8.8":"Management of technical vulnerabilities","A.8.9":"Configuration management","A.8.10":"Information deletion","A.8.12":"Data leakage prevention","A.8.13":"Information backup","A.8.15":"Logging","A.8.16":"Monitoring activities","A.8.20":"Networks security","A.8.21":"Security of network services","A.8.22":"Segregation of networks","A.8.24":"Use of cryptography"};
+for (const [k,t] of Object.entries(ISO)) REFS["ISO:"+k]={fw:"ISO/IEC 27001:2022",code:k,name:"ISO/IEC 27001:2022 "+(k.startsWith("A.")?"Annex A control ":"Clause ")+k.replace("A.","")+" — "+t,url:ISO_URL,text:"Control/clause title: "+t+". ISO/IEC 27001 is a licensed standard; the full requirement text is in the purchased copy, and implementation guidance for Annex A controls is in ISO/IEC 27002:2022 under the same control number.",iso:true};
+const HICP = {"1":"Email Protection Systems","2":"Endpoint Protection Systems","4":"Data Protection and Loss Prevention","5":"Asset Management","6":"Network Management","7":"Vulnerability Management","8":"Incident Response","9":"Network Connected Medical Device Security"};
+for (const [k,t] of Object.entries(HICP)) REFS["HICP:"+k]={fw:"HHS 405(d) HICP",code:"Practice #"+k,name:"HHS 405(d) Health Industry Cybersecurity Practices (HICP), 2023 Edition — Cybersecurity Practice #"+k+": "+t,url:HICP_URL,text:"Practice #"+k+" — "+t+". HICP is a voluntary, healthcare-specific practice guide from the HHS 405(d) program. The Main Document lists the ten practices; detailed sub-practices for medium and large organisations are in Technical Volume 2."};
+
+/* ---------- Checklist data ---------- */
+const DOMAINS = {
+ grc:{en:"Governance, Risk & Compliance",ar:"الحوكمة والمخاطر والامتثال",m:1},
+ iam:{en:"Access Control & Identity Management",ar:"التحكم في الوصول وإدارة الهوية",m:1},
+ net:{en:"Network & Infrastructure Security",ar:"أمن الشبكات والبنية التحتية",m:2},
+ avm:{en:"Asset, Vulnerability & Medical Device Management",ar:"إدارة الأصول والثغرات والأجهزة الطبية",m:2},
+ dat:{en:"Data Protection & Encryption",ar:"حماية البيانات والتشفير",m:3},
+ irc:{en:"Incident Response & Business Continuity",ar:"الاستجابة للحوادث واستمرارية الأعمال",m:3},
+ ven:{en:"Vendor & Supply Chain Risk",ar:"مخاطر الموردين وسلسلة الإمداد",m:4},
+ phy:{en:"Workforce & Physical Security",ar:"أمن الموظفين والأمن المادي",m:4}
+};
+const STAKE = {ciso:{en:"CISO",ar:"رئيس أمن المعلومات"},grcl:{en:"GRC / Compliance Lead",ar:"مسؤول الحوكمة والامتثال"},iam:{en:"IAM Manager",ar:"مدير الهوية والوصول"},hr:{en:"HR Director + IAM Manager",ar:"مدير الموارد البشرية ومدير الهوية"},net:{en:"Network Administrator",ar:"مسؤول الشبكات"},soc:{en:"SOC Manager",ar:"مدير مركز العمليات الأمنية"},itops:{en:"IT Operations Manager",ar:"مدير عمليات تقنية المعلومات"},bio:{en:"Clinical Engineering (Biomed) Manager",ar:"مدير الهندسة الطبية"},vuln:{en:"Vulnerability Management Lead",ar:"مسؤول إدارة الثغرات"},data:{en:"Data Protection / Privacy Officer",ar:"مسؤول حماية البيانات والخصوصية"},ir:{en:"Incident Response Lead",ar:"قائد الاستجابة للحوادث"},bc:{en:"Business Continuity Manager",ar:"مدير استمرارية الأعمال"},proc:{en:"Procurement & Vendor Risk Manager",ar:"مدير المشتريات ومخاطر الموردين"},legal:{en:"Legal Counsel + Privacy Officer",ar:"المستشار القانوني ومسؤول الخصوصية"},fac:{en:"Facilities Security Manager",ar:"مدير أمن المرافق"},train:{en:"Security Awareness Lead",ar:"مسؤول التوعية الأمنية"}};
+const URG = [{en:"Immediate (0–7 days)",ar:"فوري (0–7 أيام)"},{en:"High (1–2 weeks)",ar:"عاجل (1–2 أسبوع)"},{en:"Planned (1–3 months)",ar:"مخطط (1–3 أشهر)"}];
+const RISK = {H:{en:"High",ar:"مرتفع",w:0},M:{en:"Medium",ar:"متوسط",w:1},L:{en:"Low",ar:"منخفض",w:2}};
+
+const ITEMS = [
+/* ===== GRC — Member 1 ===== */
+{id:"GRC-01",d:"grc",s:"ciso",r:"H",u:0,refs:["H308a1A","ISO:6.1.2","CSF:ID.RA-04","CSF:ID.RA-05"],
+en:{t:"A current, enterprise-wide risk analysis covers every system that touches ePHI.",q:"When was the enterprise-wide risk analysis last completed, and does its scope include every system that creates, receives, maintains or transmits ePHI (EHR, PACS, cloud services, medical devices, all countries)?",a:["Obtain the latest risk analysis report and its approval date.","Trace a sample of 5 systems from the asset inventory into the risk analysis to confirm the scope is complete.","Confirm each threat–vulnerability pair has a documented likelihood and impact rating.","Enhancement: Re-run the analysis after major changes (new EHR, cloud migration, acquisitions) and align the method to NIST SP 800-30."],j:"Every other HIPAA safeguard decision, including whether an addressable specification is implemented, rests on this analysis. Without it the organization cannot show that its controls are reasonable and appropriate under §164.306(b)."},
+ar:{t:"تحليل مخاطر حديث وشامل يغطي كل نظام يتعامل مع المعلومات الصحية الإلكترونية المحمية.",q:"متى أُنجز آخر تحليل للمخاطر على مستوى المؤسسة، وهل يشمل نطاقه كل نظام ينشئ أو يستقبل أو يحفظ أو يرسل المعلومات الصحية الإلكترونية المحمية (السجل الصحي الإلكتروني، نظام PACS، الخدمات السحابية، الأجهزة الطبية، جميع الدول)؟",a:["الحصول على أحدث تقرير لتحليل المخاطر وتاريخ اعتماده.","تتبّع عينة من 5 أنظمة من سجل الأصول داخل تحليل المخاطر للتأكد من اكتمال النطاق.","التأكد من توثيق تقييم الاحتمالية والأثر لكل زوج من التهديدات ونقاط الضعف.","تحسين: إعادة التحليل بعد التغييرات الكبرى (سجل صحي جديد، الانتقال للسحابة، الاستحواذات) ومواءمة المنهجية مع NIST SP 800-30."],j:"تعتمد جميع قرارات الضمانات الأخرى في HIPAA، بما فيها تطبيق المواصفات القابلة للمعالجة، على هذا التحليل. وبدونه لا تستطيع المؤسسة إثبات أن ضوابطها معقولة ومناسبة وفق §164.306(b)."}},
+{id:"GRC-02",d:"grc",s:"grcl",r:"H",u:1,refs:["H308a1B","ISO:6.1.3","CSF:ID.RA-06","CSF:GV.RM-06"],
+en:{t:"Identified risks are tracked in a risk register with owners, treatments and deadlines.",q:"How are the risks from the risk analysis treated? Is there a risk register showing an owner, treatment decision, target date and residual risk for each risk?",a:["Review the risk register and confirm every High risk has a named owner and a dated treatment plan.","Check that accepted risks carry a documented sign-off by an executive with the authority to accept them.","Verify that overdue treatments are escalated to the security steering committee."],j:"A risk analysis that is never acted on gives no protection. HIPAA separately requires risk management, meaning security measures that bring risk down to a reasonable and appropriate level."},
+ar:{t:"تتبع المخاطر المحددة في سجل مخاطر يتضمن المالكين والمعالجات والمواعيد النهائية.",q:"كيف تتم معالجة المخاطر الناتجة عن التحليل؟ هل يوجد سجل مخاطر يبيّن لكل خطر المالك وقرار المعالجة والتاريخ المستهدف والخطر المتبقي؟",a:["مراجعة سجل المخاطر والتأكد من أن لكل خطر مرتفع مالكًا محددًا وخطة معالجة مؤرخة.","التحقق من أن المخاطر المقبولة موقّعة من مسؤول تنفيذي يملك صلاحية قبولها.","التأكد من تصعيد المعالجات المتأخرة إلى لجنة توجيه الأمن."],j:"تحليل المخاطر الذي لا يُتخذ بشأنه إجراء لا يوفر أي حماية. وتشترط HIPAA بشكل مستقل إدارة المخاطر، أي تطبيق تدابير تخفض المخاطر إلى مستوى معقول ومناسب."}},
+{id:"GRC-03",d:"grc",s:"ciso",r:"M",u:1,refs:["H308a2","ISO:A.5.2","CSF:GV.RR-02"],
+en:{t:"A named security official is accountable for the security program in every region.",q:"Who is formally designated as the security official responsible for developing and implementing security policies, and how is that responsibility delegated to each country and hospital site?",a:["Obtain the board or executive appointment letter for the security official.","Review the RACI matrix for security roles at group, country and hospital level.","Confirm security leadership reports to the board or an executive committee on a defined schedule."],j:"Without a clearly accountable owner, security decisions are delayed or made inconsistently between sites. HIPAA requires one identified security official."},
+ar:{t:"مسؤول أمن معيّن بالاسم يُسأل عن برنامج الأمن في كل منطقة.",q:"من هو المسؤول المعيّن رسميًا عن تطوير سياسات الأمن وتطبيقها، وكيف تُفوَّض هذه المسؤولية إلى كل دولة ومستشفى؟",a:["الحصول على خطاب التعيين الصادر من مجلس الإدارة أو الإدارة التنفيذية لمسؤول الأمن.","مراجعة مصفوفة RACI لأدوار الأمن على مستوى المجموعة والدولة والمستشفى.","التأكد من أن قيادة الأمن ترفع تقاريرها إلى مجلس الإدارة أو لجنة تنفيذية وفق جدول محدد."],j:"بدون مسؤول واضح تتأخر قرارات الأمن أو تُتخذ بشكل غير متسق بين المواقع. وتشترط HIPAA تحديد مسؤول أمن واحد."}},
+{id:"GRC-04",d:"grc",s:"grcl",r:"M",u:2,refs:["H316","ISO:A.5.1","CSF:GV.PO-01","CSF:GV.PO-02"],
+en:{t:"Security policies are documented, approved, reviewed and kept for six years.",q:"Are the information security policies and procedures documented, approved, available to the staff who apply them, reviewed periodically, and retained for six years from the date they were last in effect?",a:["Obtain the policy index with owner, version, approval date and next review date for each policy.","Sample 3 superseded policies and confirm prior versions are retained for at least six years.","Confirm staff can reach current policies from the intranet in each language used at the sites."],j:"Policies are the evidence auditors and regulators review first. HIPAA requires written policies, six-year retention, availability to the people who use them, and periodic updates."},
+ar:{t:"سياسات الأمن موثقة ومعتمدة وتُراجع دوريًا وتُحفظ لمدة ست سنوات.",q:"هل سياسات وإجراءات أمن المعلومات موثقة ومعتمدة ومتاحة للموظفين الذين يطبقونها، وتُراجع دوريًا، وتُحفظ ست سنوات من تاريخ آخر سريان لها؟",a:["الحصول على فهرس السياسات متضمنًا المالك والإصدار وتاريخ الاعتماد وتاريخ المراجعة القادمة لكل سياسة.","اختيار 3 سياسات ملغاة والتأكد من الاحتفاظ بإصداراتها السابقة لمدة ست سنوات على الأقل.","التأكد من إمكانية وصول الموظفين إلى السياسات الحالية عبر الشبكة الداخلية بكل لغة مستخدمة في المواقع."],j:"السياسات هي أول دليل يراجعه المدققون والجهات التنظيمية. وتشترط HIPAA سياسات مكتوبة وحفظها ست سنوات وإتاحتها لمستخدميها وتحديثها دوريًا."}},
+{id:"GRC-05",d:"grc",s:"grcl",r:"M",u:2,refs:["H308a8","ISO:A.5.35","ISO:9.2","CSF:ID.IM-01"],
+en:{t:"Security controls are evaluated periodically and after major changes.",q:"When was the last technical and non-technical evaluation of the security program performed, who performed it, and were findings tracked to closure?",a:["Obtain the last internal audit or independent assessment report and its scope.","Check that findings from that report appear in the risk register with status.","Confirm a re-evaluation is triggered by significant changes such as a new hospital, EHR upgrade or cloud migration."],j:"Controls drift over time. Periodic evaluation is how the organization proves its policies still meet the Security Rule after environmental or operational change."},
+ar:{t:"تقييم ضوابط الأمن دوريًا وبعد التغييرات الكبرى.",q:"متى أُجري آخر تقييم تقني وغير تقني لبرنامج الأمن، ومن أجراه، وهل تمت متابعة الملاحظات حتى الإغلاق؟",a:["الحصول على آخر تقرير تدقيق داخلي أو تقييم مستقل ونطاقه.","التحقق من ظهور ملاحظات ذلك التقرير في سجل المخاطر مع حالتها.","التأكد من أن التغييرات الكبيرة مثل افتتاح مستشفى جديد أو ترقية السجل الصحي أو الانتقال للسحابة تستدعي إعادة التقييم."],j:"تضعف الضوابط مع مرور الوقت. والتقييم الدوري هو وسيلة المؤسسة لإثبات أن سياساتها لا تزال تستوفي قاعدة الأمن بعد التغييرات البيئية أو التشغيلية."}},
+/* ===== IAM — Member 1 ===== */
+{id:"IAM-01",d:"iam",s:"iam",r:"H",u:1,refs:["H312a2i","ISO:A.5.16","CSF:PR.AA-01"],
+en:{t:"Every user has a unique ID; no shared logins on clinical workstations.",q:"Does every person who accesses the EHR and other ePHI systems log in with a unique user ID, including nurses' station PCs, shared clinical workstations and vendor support accounts?",a:["Export the account list from the EHR and Active Directory and search for generic names (nurse1, ward3, admin).","Observe two nursing stations to confirm users do not share one logged-in session.","Verify vendor and service accounts are individually named, inventoried and owned.","Enhancement: Deploy tap-and-go badge login so unique accounts do not slow clinicians down."],j:"Shared accounts make it impossible to trace who viewed or changed a patient record, which defeats audit controls and incident investigation. Unique user identification is a Required specification."},
+ar:{t:"لكل مستخدم معرّف فريد، ولا توجد حسابات مشتركة على محطات العمل السريرية.",q:"هل يسجل كل شخص يصل إلى السجل الصحي الإلكتروني والأنظمة الأخرى الدخول بمعرّف مستخدم فريد، بما في ذلك أجهزة محطات التمريض ومحطات العمل السريرية المشتركة وحسابات دعم الموردين؟",a:["استخراج قائمة الحسابات من السجل الصحي و Active Directory والبحث عن أسماء عامة (nurse1، ward3، admin).","ملاحظة محطتي تمريض للتأكد من عدم مشاركة المستخدمين جلسة دخول واحدة.","التحقق من أن حسابات الموردين والخدمات مسماة فرديًا ومسجلة ولها مالك.","تحسين: تطبيق الدخول ببطاقة اللمس حتى لا تُبطئ الحسابات الفردية عمل الأطباء."],j:"تجعل الحسابات المشتركة تتبّع من اطّلع على سجل المريض أو عدّله مستحيلًا، مما يُفشل ضوابط التدقيق والتحقيق في الحوادث. وتحديد هوية المستخدم الفريدة مواصفة إلزامية."}},
+{id:"IAM-02",d:"iam",s:"iam",r:"H",u:0,refs:["H312d","H308a5C","ISO:A.8.5","CSF:PR.AA-03"],
+en:{t:"Remote, privileged and cloud access to ePHI requires multi-factor authentication.",q:"How do you verify that a person seeking access to ePHI is who they claim to be? Is multi-factor authentication enforced for remote access, email, cloud EHR and all administrator accounts?",a:["Pull the conditional-access or VPN policy and confirm MFA is enforced, not only available.","List accounts excluded from MFA and require a documented business reason for each.","Review failed log-in monitoring: confirm alerts fire on repeated failures and are reported."],j:"Stolen passwords are a common entry point for ransomware. The current rule requires person or entity authentication without naming a method; the January 2025 proposed update would make MFA explicit but is not final (now projected for July 2027), so MFA is presented here as the expected way to meet §164.312(d)."},
+ar:{t:"يتطلب الوصول عن بُعد والوصول المميز والسحابي إلى المعلومات المحمية مصادقة متعددة العوامل.",q:"كيف تتحققون من أن الشخص الذي يطلب الوصول إلى المعلومات المحمية هو من يدّعي؟ هل تُفرض المصادقة متعددة العوامل على الوصول عن بُعد والبريد الإلكتروني والسجل الصحي السحابي وجميع حسابات المسؤولين؟",a:["مراجعة سياسة الوصول المشروط أو VPN والتأكد من أن المصادقة متعددة العوامل مفروضة وليست اختيارية.","حصر الحسابات المستثناة من المصادقة متعددة العوامل وطلب مبرر عمل موثق لكل منها.","مراجعة مراقبة محاولات الدخول الفاشلة والتأكد من إطلاق تنبيهات عند تكرار الفشل والإبلاغ عنها."],j:"كلمات المرور المسروقة مدخل شائع لهجمات الفدية. تشترط القاعدة الحالية التحقق من هوية الشخص دون تحديد وسيلة؛ والتحديث المقترح في يناير 2025 سيجعل المصادقة متعددة العوامل صريحة لكنه لم يصدر نهائيًا (متوقع الآن في يوليو 2027)، لذا تُعرض هنا كالوسيلة المتوقعة لتحقيق §164.312(d)."}},
+{id:"IAM-03",d:"iam",s:"iam",r:"H",u:1,refs:["H308a4B","H308a4C","ISO:A.5.15","ISO:A.5.18","ISO:A.8.2","CSF:PR.AA-05"],
+en:{t:"Access is role-based, least-privilege, and reviewed on a fixed schedule.",q:"How is access to ePHI granted and changed? Are EHR roles defined by job function, and are user and privileged access rights reviewed at least quarterly by managers?",a:["Review the EHR role matrix (physician, nurse, billing, reception) for least privilege.","Sample 10 access requests and confirm documented manager approval before provisioning.","Obtain evidence of the last access recertification and confirm revocations were actioned.","Enhancement: Require separate admin accounts and just-in-time elevation for privileged tasks."],j:"Over-privileged accounts widen the damage from insider snooping and compromised credentials. HIPAA requires policies to grant, document, review and modify access rights."},
+ar:{t:"الوصول قائم على الأدوار وبأقل صلاحية ويُراجع وفق جدول ثابت.",q:"كيف يُمنح الوصول إلى المعلومات المحمية ويُعدّل؟ هل أدوار السجل الصحي محددة حسب الوظيفة، وهل يراجع المديرون صلاحيات المستخدمين والصلاحيات المميزة كل ربع سنة على الأقل؟",a:["مراجعة مصفوفة أدوار السجل الصحي (طبيب، ممرض، فوترة، استقبال) من حيث أقل صلاحية.","اختيار 10 طلبات وصول والتأكد من وجود موافقة موثقة من المدير قبل المنح.","الحصول على دليل آخر إعادة اعتماد للصلاحيات والتأكد من تنفيذ الإلغاءات.","تحسين: فرض حسابات مسؤول منفصلة ورفع الصلاحية عند الحاجة فقط للمهام المميزة."],j:"الحسابات ذات الصلاحيات الزائدة توسّع الضرر الناتج عن تطفل الموظفين أو سرقة بيانات الدخول. وتشترط HIPAA سياسات لمنح حقوق الوصول وتوثيقها ومراجعتها وتعديلها."}},
+{id:"IAM-04",d:"iam",s:"hr",r:"H",u:0,refs:["H308a3C","ISO:A.6.5","ISO:A.5.18","CSF:PR.AA-01"],
+en:{t:"Leavers lose all access on their last day.",q:"When an employee, contractor or physician with privileges leaves, how quickly is their access to the EHR, email, VPN and badge removed, and how do HR and IT coordinate this?",a:["Compare the HR leavers list for the last 90 days with active accounts in AD and the EHR.","Measure the time between termination date and account disablement for a sample of 10 leavers.","Confirm the offboarding checklist covers badges, VPN tokens, mobile devices and shared passwords."],j:"Orphaned accounts of former staff are a direct path to unauthorised access to patient data. This is an Immediate item because any active leaver account is an open exposure today."},
+ar:{t:"يفقد المغادرون كل صلاحيات الوصول في آخر يوم عمل لهم.",q:"عندما يغادر موظف أو متعاقد أو طبيب يملك صلاحيات، ما سرعة إلغاء وصوله إلى السجل الصحي والبريد وVPN والبطاقة، وكيف تنسق الموارد البشرية وتقنية المعلومات ذلك؟",a:["مقارنة قائمة المغادرين لدى الموارد البشرية خلال آخر 90 يومًا بالحسابات النشطة في AD والسجل الصحي.","قياس المدة بين تاريخ إنهاء الخدمة وتعطيل الحساب لعينة من 10 مغادرين.","التأكد من أن قائمة إنهاء الخدمة تشمل البطاقات ورموز VPN والأجهزة المحمولة وكلمات المرور المشتركة."],j:"حسابات الموظفين السابقين المتروكة طريق مباشر للوصول غير المصرح به إلى بيانات المرضى. وهذا البند فوري لأن أي حساب نشط لمغادر يمثل تعرضًا قائمًا اليوم."}},
+{id:"IAM-05",d:"iam",s:"iam",r:"M",u:2,refs:["H312a2ii","ISO:A.5.15","CSF:PR.AA-05"],
+en:{t:"Break-glass access works in emergencies, and idle sessions lock automatically.",q:"How do clinicians obtain ePHI during an emergency when normal access fails, and do idle EHR sessions terminate automatically after a set period?",a:["Review the break-glass procedure and confirm every use is logged and reviewed within 24 hours.","Test the automatic logoff timeout on an EHR workstation in a ward and in an admin office.","Confirm timeouts are tuned by area (shorter at public-facing desks) and documented."],j:"Emergency access protects patients when systems fail, while automatic logoff stops the next person from using an unattended session. Emergency access is Required; automatic logoff is Addressable."},
+ar:{t:"الوصول الطارئ يعمل وقت الطوارئ، والجلسات الخاملة تُقفل تلقائيًا.",q:"كيف يحصل الأطباء على المعلومات المحمية في حالة طوارئ عند تعطل الوصول العادي، وهل تنتهي جلسات السجل الصحي الخاملة تلقائيًا بعد مدة محددة؟",a:["مراجعة إجراء الوصول الطارئ والتأكد من تسجيل كل استخدام ومراجعته خلال 24 ساعة.","اختبار مهلة الخروج التلقائي على محطة عمل في جناح وفي مكتب إداري.","التأكد من ضبط المهل حسب المنطقة (أقصر في مكاتب الاستقبال) وتوثيقها."],j:"يحمي الوصول الطارئ المرضى عند تعطل الأنظمة، بينما يمنع الخروج التلقائي الشخص التالي من استخدام جلسة متروكة. الوصول الطارئ إلزامي؛ والخروج التلقائي قابل للمعالجة."}},
+/* ===== NET — Member 2 ===== */
+{id:"NET-01",d:"net",s:"net",r:"H",u:2,refs:["ISO:A.8.22","CSF:PR.IR-01","HICP:6"],
+en:{t:"Clinical, medical-device, corporate and guest networks are segmented.",q:"Are medical devices, clinical systems, corporate IT and guest Wi-Fi on separate network segments with firewall rules restricting traffic between them?",a:["Review the network architecture diagram and VLAN/zone design for each hospital.","From the guest Wi-Fi, attempt to reach the EHR and a medical device subnet (authorised test).","Confirm inter-zone firewall rules are deny-by-default with documented exceptions."],j:"A flat network lets ransomware spread from one infected office PC to infusion pumps and imaging systems. Segmentation limits the blast radius and protects devices that cannot be patched."},
+ar:{t:"الشبكات السريرية وشبكات الأجهزة الطبية والشبكة المؤسسية وشبكة الضيوف مفصولة.",q:"هل الأجهزة الطبية والأنظمة السريرية وتقنية المعلومات المؤسسية وشبكة Wi-Fi للضيوف على مقاطع شبكية منفصلة مع قواعد جدار حماية تقيّد الحركة بينها؟",a:["مراجعة مخطط بنية الشبكة وتصميم VLAN والمناطق لكل مستشفى.","محاولة الوصول من شبكة الضيوف إلى السجل الصحي وشبكة أجهزة طبية (اختبار مصرح به).","التأكد من أن قواعد جدار الحماية بين المناطق تمنع افتراضيًا مع استثناءات موثقة."],j:"تسمح الشبكة المسطحة لبرامج الفدية بالانتشار من حاسوب مكتبي مصاب إلى مضخات التسريب وأنظمة التصوير. والتقسيم يحد من نطاق الضرر ويحمي الأجهزة غير القابلة للتحديث."}},
+{id:"NET-02",d:"net",s:"net",r:"M",u:2,refs:["ISO:A.8.20","CSF:ID.AM-03","CSF:PR.IR-01"],
+en:{t:"Firewall rules and ePHI data flows are documented and reviewed.",q:"Do you maintain current diagrams of ePHI data flows (EHR, labs, imaging, billing, cloud) and review firewall rule sets at least twice a year?",a:["Obtain the ePHI data-flow diagram and confirm it includes external interfaces such as HL7/FHIR feeds and payer links.","Review the last firewall rule review and check for any-any rules and rules with no owner.","Verify firewall changes go through change management with approval records."],j:"You cannot protect data flows you do not know about. Accurate flow maps also feed the risk analysis and incident scoping."},
+ar:{t:"قواعد جدار الحماية وتدفقات المعلومات المحمية موثقة وتُراجع.",q:"هل لديكم مخططات حديثة لتدفقات المعلومات المحمية (السجل الصحي، المختبرات، التصوير، الفوترة، السحابة)، وهل تُراجع قواعد جدار الحماية مرتين سنويًا على الأقل؟",a:["الحصول على مخطط تدفق المعلومات المحمية والتأكد من شموله الواجهات الخارجية مثل HL7/FHIR وروابط شركات التأمين.","مراجعة آخر مراجعة لقواعد جدار الحماية والبحث عن قواعد any-any وقواعد بلا مالك.","التحقق من أن تغييرات جدار الحماية تمر بإدارة التغيير مع سجلات الموافقة."],j:"لا يمكن حماية تدفقات بيانات غير معروفة. كما أن خرائط التدفق الدقيقة تغذي تحليل المخاطر وتحديد نطاق الحوادث."}},
+{id:"NET-03",d:"net",s:"soc",r:"H",u:1,refs:["H312b","H308a1D","ISO:A.8.15","ISO:A.8.16","CSF:DE.CM-01","CSF:PR.PS-04"],
+en:{t:"Audit logs are collected centrally and reviewed for suspicious activity.",q:"Do the EHR, Active Directory, firewalls and servers send logs to a central SIEM, and who reviews access reports and alerts, how often?",a:["Confirm critical log sources (EHR access logs, AD, VPN, firewalls, cloud) are onboarded to the SIEM.","Review the procedure and evidence for regular EHR access audits, such as staff viewing VIP or colleague records.","Check log retention covers investigation needs and is protected from tampering."],j:"HIPAA requires both mechanisms that record activity and procedures that regularly review it. Logs that nobody reads do not detect breaches."},
+ar:{t:"سجلات التدقيق تُجمع مركزيًا وتُراجع بحثًا عن نشاط مريب.",q:"هل يرسل السجل الصحي و Active Directory وجدران الحماية والخوادم سجلاتها إلى نظام SIEM مركزي، ومن يراجع تقارير الوصول والتنبيهات، وكم مرة؟",a:["التأكد من ربط مصادر السجلات الحرجة (سجلات وصول السجل الصحي، AD، VPN، جدران الحماية، السحابة) بنظام SIEM.","مراجعة إجراء وأدلة التدقيق الدوري لوصول السجل الصحي، مثل اطّلاع الموظفين على سجلات كبار الشخصيات أو الزملاء.","التحقق من أن مدة حفظ السجلات تغطي احتياجات التحقيق وأنها محمية من العبث."],j:"تشترط HIPAA وجود آليات تسجل النشاط وإجراءات تراجعه بانتظام. والسجلات التي لا يقرأها أحد لا تكشف الاختراقات."}},
+{id:"NET-04",d:"net",s:"net",r:"M",u:2,refs:["ISO:A.8.20","ISO:A.8.21","CSF:PR.AA-03","CSF:PR.IR-01"],
+en:{t:"Hospital Wi-Fi uses enterprise authentication and isolates guests.",q:"How are clinical and staff wireless networks authenticated, and is the patient/guest Wi-Fi isolated from internal systems?",a:["Confirm staff SSIDs use WPA2/WPA3-Enterprise with 802.1X rather than a shared pre-shared key.","Verify client isolation on guest Wi-Fi and that it routes directly to the internet.","Review wireless intrusion detection or rogue access point scanning results."],j:"Hospitals have large public areas where attackers can sit in range of the wireless network. Shared Wi-Fi keys spread quickly and are rarely rotated."},
+ar:{t:"شبكة Wi-Fi في المستشفى تستخدم مصادقة مؤسسية وتعزل الضيوف.",q:"كيف تتم مصادقة الشبكات اللاسلكية السريرية وشبكات الموظفين، وهل شبكة المرضى والضيوف معزولة عن الأنظمة الداخلية؟",a:["التأكد من أن شبكات الموظفين تستخدم WPA2/WPA3-Enterprise مع 802.1X بدلًا من مفتاح مشترك.","التحقق من عزل الأجهزة على شبكة الضيوف وتوجيهها مباشرة إلى الإنترنت.","مراجعة نتائج كشف التسلل اللاسلكي أو فحص نقاط الوصول غير المصرح بها."],j:"تضم المستشفيات مناطق عامة واسعة يمكن للمهاجم البقاء فيها ضمن نطاق الشبكة اللاسلكية. والمفاتيح المشتركة تنتشر بسرعة ونادرًا ما تُغيَّر."}},
+{id:"NET-05",d:"net",s:"soc",r:"H",u:1,refs:["H308a5B","ISO:A.8.7","HICP:1"],
+en:{t:"Email is protected against phishing and malicious attachments.",q:"What controls protect staff email from phishing and malware: SPF, DKIM and DMARC enforcement, attachment sandboxing, link rewriting, and an easy way to report suspicious mail?",a:["Check DMARC policy for the organization's domains is at quarantine or reject.","Confirm attachment sandboxing and URL scanning are enabled for all mailboxes.","Verify a report-phishing button exists and reports reach the SOC for triage."],j:"Social engineering is the first of the five threats in the HHS 405(d) HICP guidance, and email is the main route. Malware protection procedures are an addressable HIPAA specification."},
+ar:{t:"البريد الإلكتروني محمي من التصيد والمرفقات الخبيثة.",q:"ما الضوابط التي تحمي بريد الموظفين من التصيد والبرمجيات الخبيثة: فرض SPF وDKIM وDMARC، وفحص المرفقات في بيئة معزولة، وإعادة كتابة الروابط، ووسيلة سهلة للإبلاغ عن الرسائل المريبة؟",a:["التحقق من أن سياسة DMARC لنطاقات المؤسسة على quarantine أو reject.","التأكد من تفعيل فحص المرفقات وفحص الروابط لجميع صناديق البريد.","التحقق من وجود زر للإبلاغ عن التصيد ووصول البلاغات إلى مركز العمليات الأمنية."],j:"الهندسة الاجتماعية أول التهديدات الخمسة في دليل HICP الصادر عن HHS 405(d)، والبريد هو طريقها الرئيسي. وإجراءات الحماية من البرمجيات الخبيثة مواصفة قابلة للمعالجة في HIPAA."}},
+/* ===== AVM — Member 2 ===== */
+{id:"AVM-01",d:"avm",s:"itops",r:"H",u:1,refs:["H310d2iii","ISO:A.5.9","CSF:ID.AM-01","CSF:ID.AM-02","HICP:5"],
+en:{t:"A complete inventory of hardware, software and ePHI locations is maintained.",q:"Do you maintain a current inventory of all hardware, software and cloud services that store or process ePHI, with an owner and location for each, and a record of equipment movements?",a:["Obtain the CMDB or asset inventory and compare it with network discovery scan results.","Sample 10 devices on the floor and confirm each appears in the inventory with the right owner.","Check that movements of hardware and media holding ePHI are logged with the responsible person."],j:"The risk analysis, patching and incident response all depend on knowing what exists. HIPAA's accountability specification requires tracking movements of hardware and media."},
+ar:{t:"الاحتفاظ بسجل كامل للأجهزة والبرمجيات ومواقع المعلومات المحمية.",q:"هل تحتفظون بسجل حديث لجميع الأجهزة والبرمجيات والخدمات السحابية التي تخزن المعلومات المحمية أو تعالجها، مع مالك وموقع لكل منها، وسجل لحركة المعدات؟",a:["الحصول على قاعدة بيانات الإعدادات أو سجل الأصول ومقارنتها بنتائج فحص اكتشاف الشبكة.","اختيار 10 أجهزة ميدانيًا والتأكد من ظهور كل منها في السجل بالمالك الصحيح.","التحقق من تسجيل حركة الأجهزة والوسائط التي تحمل معلومات محمية مع اسم المسؤول."],j:"يعتمد تحليل المخاطر والتحديثات والاستجابة للحوادث على معرفة ما هو موجود. وتشترط مواصفة المساءلة في HIPAA تتبع حركة الأجهزة والوسائط."}},
+{id:"AVM-02",d:"avm",s:"vuln",r:"H",u:0,refs:["ISO:A.8.8","CSF:ID.RA-01","CSF:PR.PS-02","HICP:7"],
+en:{t:"Vulnerabilities are scanned regularly and patched within defined deadlines.",q:"How often are servers, endpoints and internet-facing systems scanned for vulnerabilities, and what are the patching deadlines by severity? What percentage of critical findings are past their deadline today?",a:["Obtain the last two monthly scan reports and the patch SLA policy (for example, critical within 14 days).","Identify internet-facing systems with known exploited vulnerabilities and confirm emergency remediation.","Review exception records for systems that cannot be patched and their compensating controls."],j:"Unpatched internet-facing systems are a frequent entry point for ransomware that shuts down hospital operations. Overdue critical patches are an exposure that exists today."},
+ar:{t:"فحص الثغرات بانتظام وإصلاحها ضمن مهل محددة.",q:"كم مرة تُفحص الخوادم والأجهزة الطرفية والأنظمة المكشوفة على الإنترنت بحثًا عن الثغرات، وما مهل الإصلاح حسب الخطورة؟ وما نسبة الثغرات الحرجة المتجاوزة لمهلتها اليوم؟",a:["الحصول على آخر تقريري فحص شهريين وسياسة مهل التحديث (مثلًا الحرجة خلال 14 يومًا).","تحديد الأنظمة المكشوفة على الإنترنت ذات الثغرات المستغلة المعروفة والتأكد من معالجتها بشكل طارئ.","مراجعة سجلات الاستثناء للأنظمة غير القابلة للتحديث وضوابطها التعويضية."],j:"الأنظمة المكشوفة غير المحدثة مدخل متكرر لبرامج الفدية التي توقف عمليات المستشفى. والتحديثات الحرجة المتأخرة تعرّض قائم اليوم."}},
+{id:"AVM-03",d:"avm",s:"bio",r:"H",u:2,refs:["HICP:9","CSF:ID.AM-08","CSF:PR.PS-02","ISO:A.8.8"],
+en:{t:"Connected medical devices are inventoried, risk-assessed and protected.",q:"How does Clinical Engineering inventory network-connected medical devices (infusion pumps, imaging, monitors), track manufacturer security patches, and protect devices that run unsupported operating systems?",a:["Obtain the medical device inventory with OS version, network connection and manufacturer support status.","Review the process for receiving and applying manufacturer-validated patches.","Confirm unpatchable devices have compensating controls such as isolated VLANs and restricted ports.","Confirm active vulnerability scans are not run against devices connected to patients; use passive monitoring instead."],j:"An attack on a connected medical device can directly affect patient safety, not only data. HICP Practice #9 addresses this healthcare-specific risk."},
+ar:{t:"الأجهزة الطبية المتصلة مسجلة ومقيّمة المخاطر ومحمية.",q:"كيف تسجّل الهندسة الطبية الأجهزة الطبية المتصلة بالشبكة (مضخات التسريب، التصوير، أجهزة المراقبة)، وتتابع تحديثات الأمن من الشركات المصنعة، وتحمي الأجهزة التي تعمل بأنظمة تشغيل غير مدعومة؟",a:["الحصول على سجل الأجهزة الطبية متضمنًا نسخة نظام التشغيل والاتصال الشبكي وحالة دعم المصنّع.","مراجعة آلية استلام التحديثات المعتمدة من المصنّع وتطبيقها.","التأكد من وجود ضوابط تعويضية للأجهزة غير القابلة للتحديث مثل شبكات معزولة ومنافذ مقيدة.","التأكد من عدم إجراء فحص نشط للثغرات على أجهزة متصلة بمرضى، واستخدام المراقبة السلبية بدلًا منه."],j:"قد يؤثر الهجوم على جهاز طبي متصل في سلامة المريض مباشرة، لا في البيانات فقط. وتعالج الممارسة رقم 9 في HICP هذا الخطر الخاص بالرعاية الصحية."}},
+{id:"AVM-04",d:"avm",s:"itops",r:"M",u:2,refs:["ISO:A.8.9","CSF:PR.PS-01","CSF:PR.PS-05"],
+en:{t:"Systems are built from hardened configuration baselines.",q:"Do servers, workstations and network devices follow approved secure configuration baselines, and how is drift from those baselines detected?",a:["Obtain baseline standards (for example CIS Benchmarks) for Windows, Linux and network devices.","Review configuration compliance scan results for a sample of servers.","Confirm application allow-listing or equivalent prevents unauthorised software on clinical workstations."],j:"Default settings and unnecessary services give attackers easy footholds. Consistent baselines make systems predictable and easier to monitor."},
+ar:{t:"بناء الأنظمة وفق خطوط أساس إعدادات محصّنة.",q:"هل تتبع الخوادم ومحطات العمل وأجهزة الشبكة خطوط أساس معتمدة للإعدادات الآمنة، وكيف يُكتشف الانحراف عنها؟",a:["الحصول على معايير خطوط الأساس (مثل CIS Benchmarks) لأنظمة Windows وLinux وأجهزة الشبكة.","مراجعة نتائج فحص الامتثال للإعدادات لعينة من الخوادم.","التأكد من أن قوائم البرامج المسموح بها أو ما يعادلها تمنع البرامج غير المصرح بها على المحطات السريرية."],j:"الإعدادات الافتراضية والخدمات غير الضرورية تمنح المهاجمين موطئ قدم سهلًا. وخطوط الأساس الموحدة تجعل الأنظمة متوقعة وأسهل في المراقبة."}},
+{id:"AVM-05",d:"avm",s:"soc",r:"H",u:1,refs:["H308a5B","ISO:A.8.1","ISO:A.8.7","CSF:DE.CM-09","HICP:2"],
+en:{t:"Every endpoint runs centrally managed anti-malware / EDR.",q:"Is endpoint detection and response (or managed anti-malware) installed on all workstations, laptops and servers, and who responds when it raises an alert?",a:["Compare EDR console device count with the asset inventory to find unprotected endpoints.","Confirm agents are tamper-protected and signatures or engines update automatically.","Review alert response records to confirm alerts are triaged within the SOC target time."],j:"Endpoints are where ransomware executes. HIPAA requires procedures for guarding against, detecting and reporting malicious software."},
+ar:{t:"تعمل على كل جهاز طرفي حماية مركزية من البرمجيات الخبيثة أو EDR.",q:"هل نظام الكشف والاستجابة على الأجهزة الطرفية (أو مكافحة البرمجيات الخبيثة المُدارة) مثبت على جميع محطات العمل والحواسيب المحمولة والخوادم، ومن يستجيب عند صدور تنبيه؟",a:["مقارنة عدد الأجهزة في وحدة تحكم EDR بسجل الأصول لاكتشاف الأجهزة غير المحمية.","التأكد من حماية الوكلاء من التعطيل وتحديث المحركات تلقائيًا.","مراجعة سجلات الاستجابة للتنبيهات للتأكد من فرزها ضمن الوقت المستهدف لمركز العمليات."],j:"الأجهزة الطرفية هي حيث تُنفَّذ برامج الفدية. وتشترط HIPAA إجراءات للحماية من البرمجيات الخبيثة وكشفها والإبلاغ عنها."}},
+/* ===== DAT — Member 3 ===== */
+{id:"DAT-01",d:"dat",s:"data",r:"H",u:1,refs:["H312a2iv","H402","H306d","ISO:A.8.24","CSF:PR.DS-01"],
+en:{t:"ePHI is encrypted at rest on laptops, servers, databases and backups.",q:"Is ePHI encrypted at rest on laptops, mobile devices, removable media, EHR databases and backups? If any location is not encrypted, where is the documented reason and the alternative measure?",a:["Pull the disk-encryption compliance report for laptops and mobile devices.","Confirm database and backup encryption settings for the EHR and PACS.","For any unencrypted store, obtain the documented decision and equivalent alternative required for addressable specifications."],j:"Encryption is Addressable, which still requires either implementing it or documenting why not plus an alternative. Data encrypted to HHS guidance is not 'unsecured PHI', so a lost encrypted laptop may not trigger breach notification."},
+ar:{t:"تشفير المعلومات المحمية أثناء التخزين على الحواسيب والخوادم وقواعد البيانات والنسخ الاحتياطية.",q:"هل المعلومات المحمية مشفرة أثناء التخزين على الحواسيب المحمولة والأجهزة المحمولة والوسائط القابلة للإزالة وقواعد بيانات السجل الصحي والنسخ الاحتياطية؟ وإن لم يكن موقع ما مشفرًا، فأين المبرر الموثق والإجراء البديل؟",a:["استخراج تقرير الامتثال لتشفير الأقراص للحواسيب والأجهزة المحمولة.","التأكد من إعدادات تشفير قواعد البيانات والنسخ الاحتياطية للسجل الصحي ونظام PACS.","لأي مخزن غير مشفر، الحصول على القرار الموثق والبديل المكافئ المطلوب للمواصفات القابلة للمعالجة."],j:"التشفير مواصفة قابلة للمعالجة، أي يجب تطبيقه أو توثيق سبب عدم تطبيقه مع بديل. والبيانات المشفرة وفق إرشادات HHS لا تُعد معلومات غير مؤمّنة، لذا قد لا يستدعي فقدان حاسوب مشفر إخطارًا بالاختراق."}},
+{id:"DAT-02",d:"dat",s:"net",r:"H",u:1,refs:["H312e","ISO:A.8.24","ISO:A.5.14","CSF:PR.DS-02"],
+en:{t:"ePHI in transit is encrypted and protected from undetected modification.",q:"Is ePHI encrypted when it moves across networks: HL7/FHIR interfaces, patient portal, email to external providers, connections to labs, payers and cloud services?",a:["Scan public endpoints and confirm TLS 1.2 or higher with weak ciphers disabled.","List internal interfaces (HL7, DICOM) still using clear-text protocols and plan migration or tunnelling.","Confirm a secure email or portal method exists for sending ePHI to external parties."],j:"Unencrypted clinical interfaces can be intercepted or altered inside the network. HIPAA requires transmission security, with integrity controls and encryption as addressable specifications."},
+ar:{t:"تشفير المعلومات المحمية أثناء النقل وحمايتها من التعديل غير المكتشف.",q:"هل تُشفَّر المعلومات المحمية أثناء انتقالها عبر الشبكات: واجهات HL7/FHIR، بوابة المرضى، البريد إلى مقدمي الخدمة الخارجيين، الاتصالات مع المختبرات وشركات التأمين والخدمات السحابية؟",a:["فحص النقاط العامة والتأكد من استخدام TLS 1.2 أو أعلى مع تعطيل التشفيرات الضعيفة.","حصر الواجهات الداخلية (HL7، DICOM) التي ما زالت تستخدم بروتوكولات نصية غير مشفرة ووضع خطة للترحيل أو النفق المشفر.","التأكد من وجود بريد آمن أو بوابة لإرسال المعلومات المحمية إلى أطراف خارجية."],j:"يمكن اعتراض الواجهات السريرية غير المشفرة أو تعديلها داخل الشبكة. وتشترط HIPAA أمن النقل، مع ضوابط السلامة والتشفير كمواصفات قابلة للمعالجة."}},
+{id:"DAT-03",d:"dat",s:"data",r:"M",u:2,refs:["ISO:A.5.12","ISO:A.8.12","CSF:ID.AM-07","HICP:4"],
+en:{t:"Data is classified, and data loss prevention watches ePHI leaving the network.",q:"Do you have a data classification scheme that labels ePHI, and are data loss prevention (DLP) controls monitoring email, web uploads and USB transfers of patient data?",a:["Review the classification policy and confirm ePHI is a defined, labelled category.","Check DLP rules for medical record numbers and national ID formats used in each country.","Review a sample of DLP alerts and their handling."],j:"Insider accidental or malicious data loss is one of the five HICP threats. Classification tells staff what is sensitive; DLP catches mistakes before they become breaches."},
+ar:{t:"تصنيف البيانات، ومنع تسرب البيانات يراقب خروج المعلومات المحمية من الشبكة.",q:"هل لديكم نظام لتصنيف البيانات يحدد المعلومات المحمية، وهل تراقب ضوابط منع تسرب البيانات البريد والرفع إلى الويب ونقل بيانات المرضى عبر USB؟",a:["مراجعة سياسة التصنيف والتأكد من أن المعلومات المحمية فئة محددة وموسومة.","التحقق من قواعد منع التسرب لأرقام السجلات الطبية وصيغ الهوية الوطنية المستخدمة في كل دولة.","مراجعة عينة من تنبيهات منع التسرب وطريقة التعامل معها."],j:"فقدان البيانات العرضي أو المتعمد من الداخل أحد تهديدات HICP الخمسة. والتصنيف يعرّف الموظفين بما هو حساس، ومنع التسرب يلتقط الأخطاء قبل أن تصبح اختراقات."}},
+{id:"DAT-04",d:"dat",s:"itops",r:"M",u:2,refs:["H312c","CSF:PR.DS-01","CSF:PR.DS-10"],
+en:{t:"Patient records are protected from improper alteration or deletion.",q:"How do you ensure ePHI is not altered or destroyed without authorisation? Does the EHR keep an audit trail of changes, and are integrity checks used on critical data stores?",a:["Confirm the EHR records who changed each clinical entry and that amendments do not overwrite originals.","Check that database administrators cannot alter audit tables without detection.","Review file integrity monitoring or checksums on interface folders and backups."],j:"Altered medication or allergy data can cause direct patient harm. HIPAA requires integrity policies, with authentication mechanisms as an addressable specification."},
+ar:{t:"حماية سجلات المرضى من التعديل أو الحذف غير السليم.",q:"كيف تضمنون عدم تعديل المعلومات المحمية أو إتلافها دون تصريح؟ هل يحتفظ السجل الصحي بمسار تدقيق للتغييرات، وهل تُستخدم فحوص السلامة على مخازن البيانات الحرجة؟",a:["التأكد من أن السجل الصحي يسجل من عدّل كل إدخال سريري وأن التعديلات لا تمحو الأصل.","التحقق من أن مسؤولي قواعد البيانات لا يستطيعون تعديل جداول التدقيق دون اكتشاف.","مراجعة مراقبة سلامة الملفات أو قيم التحقق على مجلدات الواجهات والنسخ الاحتياطية."],j:"قد يسبب تعديل بيانات الأدوية أو الحساسية ضررًا مباشرًا للمريض. وتشترط HIPAA سياسات للسلامة، مع آليات التحقق كمواصفة قابلة للمعالجة."}},
+{id:"DAT-05",d:"dat",s:"itops",r:"M",u:2,refs:["H310d2","ISO:A.7.10","ISO:A.7.14","ISO:A.8.10","CSF:PR.PS-03"],
+en:{t:"Media and equipment are wiped or destroyed before disposal or re-use.",q:"What happens to hard drives, imaging-device storage, copiers and USB media holding ePHI when they are retired, returned at lease end or reassigned?",a:["Review the disposal and sanitisation procedure and whether it follows NIST SP 800-88 methods.","Sample recent disposals and obtain certificates of destruction from the vendor.","Confirm leased imaging devices and copiers have their storage wiped or retained before return."],j:"Discarded drives and returned leased equipment are a known source of data exposure. Disposal and media re-use are both Required specifications."},
+ar:{t:"مسح الوسائط والمعدات أو إتلافها قبل التخلص منها أو إعادة استخدامها.",q:"ماذا يحدث للأقراص الصلبة ووحدات تخزين أجهزة التصوير وآلات النسخ ووسائط USB التي تحمل معلومات محمية عند إخراجها من الخدمة أو إعادتها بانتهاء التأجير أو إعادة توزيعها؟",a:["مراجعة إجراء التخلص والتطهير وما إذا كان يتبع أساليب NIST SP 800-88.","اختيار عمليات تخلص حديثة والحصول على شهادات الإتلاف من المورد.","التأكد من مسح وحدات التخزين في أجهزة التصوير وآلات النسخ المؤجرة أو الاحتفاظ بها قبل الإعادة."],j:"الأقراص المهملة والمعدات المؤجرة المعادة مصدر معروف لانكشاف البيانات. والتخلص وإعادة استخدام الوسائط مواصفتان إلزاميتان."}},
+/* ===== IRC — Member 3 ===== */
+{id:"IRC-01",d:"irc",s:"ir",r:"H",u:0,refs:["H308a6","ISO:A.5.24","ISO:A.5.26","CSF:RS.MA-01","CSF:RS.MA-03","HICP:8"],
+en:{t:"A tested incident response plan defines how incidents are detected, contained and documented.",q:"Is there an approved incident response plan with severity levels, roles, escalation paths and playbooks (ransomware, lost device, insider snooping), and are incidents and their outcomes documented?",a:["Obtain the IR plan and confirm it names an incident commander and 24/7 contact list.","Review the incident log for the last 12 months and confirm each entry records outcome and mitigation.","Confirm a ransomware playbook includes isolating clinical networks and switching to downtime procedures."],j:"Hospitals cannot improvise during ransomware: delays turn into ambulance diversions and cancelled procedures. Response and reporting is a Required specification."},
+ar:{t:"خطة استجابة للحوادث مختبرة تحدد كيفية الكشف عن الحوادث واحتوائها وتوثيقها.",q:"هل توجد خطة معتمدة للاستجابة للحوادث تحدد مستويات الخطورة والأدوار ومسارات التصعيد وأدلة التعامل (الفدية، فقدان جهاز، تطفل موظف)، وهل تُوثَّق الحوادث ونتائجها؟",a:["الحصول على خطة الاستجابة والتأكد من تسمية قائد الحادث وقائمة اتصال على مدار الساعة.","مراجعة سجل الحوادث لآخر 12 شهرًا والتأكد من تسجيل النتيجة والمعالجة لكل حادث.","التأكد من أن دليل الفدية يتضمن عزل الشبكات السريرية والتحول إلى إجراءات التوقف."],j:"لا تستطيع المستشفيات الارتجال أثناء هجوم فدية، فالتأخير يتحول إلى تحويل سيارات الإسعاف وإلغاء العمليات. والاستجابة والإبلاغ مواصفة إلزامية."}},
+{id:"IRC-02",d:"irc",s:"legal",r:"H",u:1,refs:["HBN","H402","CSF:RS.CO-02"],
+en:{t:"Breach notification meets the 60-day and HHS/media reporting rules.",q:"Walk us through your breach notification process: who performs the four-factor risk assessment, and how do you meet the 60-day deadline for individuals, HHS and, where required, media?",a:["Review the breach risk-assessment template against the four factors in §164.402.","Confirm the procedure distinguishes breaches of 500 or more individuals (HHS notice with individual notice) from smaller breaches (annual log).","Check the BA contract template requires business associates to report breaches to Cleveland Clinic within the required timeframe."],j:"Missing notification deadlines creates regulatory exposure on top of the breach itself. The 60-day limit is an outer bound; notice must be given without unreasonable delay."},
+ar:{t:"إخطار الاختراق يستوفي مهلة 60 يومًا وقواعد الإبلاغ إلى HHS ووسائل الإعلام.",q:"اشرحوا لنا آلية الإخطار بالاختراق: من يجري تقييم المخاطر رباعي العوامل، وكيف تلتزمون بمهلة 60 يومًا لإخطار الأفراد وHHS ووسائل الإعلام عند الاقتضاء؟",a:["مراجعة نموذج تقييم مخاطر الاختراق مقارنة بالعوامل الأربعة في §164.402.","التأكد من أن الإجراء يميز بين اختراقات 500 فرد أو أكثر (إخطار HHS مع إخطار الأفراد) والاختراقات الأصغر (سجل سنوي).","التحقق من أن نموذج عقد شريك الأعمال يُلزمه بإبلاغ كليفلاند كلينك بالاختراقات ضمن المهلة المطلوبة."],j:"تجاوز مهل الإخطار يضيف تعرضًا تنظيميًا فوق الاختراق نفسه. ومهلة 60 يومًا حد أقصى، إذ يجب الإخطار دون تأخير غير معقول."}},
+{id:"IRC-03",d:"irc",s:"itops",r:"H",u:0,refs:["H308a7A","ISO:A.8.13","CSF:PR.DS-11","CSF:RC.RP-03"],
+en:{t:"Backups of ePHI are complete, protected from ransomware and restore-tested.",q:"Are exact, retrievable copies of all ePHI systems backed up, is at least one copy offline or immutable, and when did you last successfully restore the EHR from backup?",a:["Obtain the backup schedule and confirm coverage of EHR, PACS, lab and billing systems.","Verify at least one backup copy is immutable or offline and uses separate credentials.","Obtain evidence of the last full restore test, including the time it took."],j:"Attackers now target backups first. Without a clean, tested copy, a ransomware event leaves the organization with no path back. The data backup plan is a Required specification."},
+ar:{t:"النسخ الاحتياطية للمعلومات المحمية كاملة ومحمية من الفدية ومختبرة الاستعادة.",q:"هل تُنسخ نسخ مطابقة قابلة للاسترجاع لجميع أنظمة المعلومات المحمية، وهل نسخة واحدة على الأقل غير متصلة أو غير قابلة للتعديل، ومتى استعدتم السجل الصحي بنجاح من نسخة احتياطية آخر مرة؟",a:["الحصول على جدول النسخ الاحتياطي والتأكد من تغطية السجل الصحي وPACS والمختبر والفوترة.","التحقق من أن نسخة واحدة على الأقل غير قابلة للتعديل أو غير متصلة وتستخدم بيانات دخول منفصلة.","الحصول على دليل آخر اختبار استعادة كاملة متضمنًا المدة المستغرقة."],j:"أصبح المهاجمون يستهدفون النسخ الاحتياطية أولًا. وبدون نسخة نظيفة ومختبرة لا تجد المؤسسة طريقًا للعودة بعد هجوم الفدية. وخطة النسخ الاحتياطي مواصفة إلزامية."}},
+{id:"IRC-04",d:"irc",s:"bc",r:"H",u:1,refs:["H308a7BC","ISO:A.5.29","ISO:A.5.30","CSF:RC.RP-01","CSF:PR.IR-03"],
+en:{t:"Disaster recovery and EHR downtime procedures keep patient care running.",q:"If the EHR is unavailable for several days, how do wards continue to treat patients safely, and what are the recovery time and recovery point objectives for critical clinical systems?",a:["Review the disaster recovery plan and RTO/RPO for EHR, PACS, lab and pharmacy systems.","Check that each ward has current downtime kits (paper forms, read-only patient summaries).","Confirm the plan covers protecting ePHI security while operating in emergency mode."],j:"Disaster recovery and emergency mode operation plans are both Required. In healthcare, downtime readiness is a patient-safety control as much as an IT control."},
+ar:{t:"خطط التعافي من الكوارث وإجراءات توقف السجل الصحي تحافظ على استمرار رعاية المرضى.",q:"إذا تعطل السجل الصحي عدة أيام، كيف تستمر الأجنحة في علاج المرضى بأمان، وما أهداف زمن الاستعادة ونقطة الاستعادة للأنظمة السريرية الحرجة؟",a:["مراجعة خطة التعافي من الكوارث وأهداف RTO وRPO للسجل الصحي وPACS والمختبر والصيدلية.","التحقق من وجود حقائب توقف حديثة في كل جناح (نماذج ورقية، ملخصات مرضى للقراءة فقط).","التأكد من أن الخطة تغطي حماية أمن المعلومات المحمية أثناء التشغيل في وضع الطوارئ."],j:"خطتا التعافي من الكوارث والتشغيل في وضع الطوارئ كلتاهما إلزاميتان. وفي الرعاية الصحية تُعد الجاهزية للتوقف ضابطًا لسلامة المرضى بقدر ما هي ضابط تقني."}},
+{id:"IRC-05",d:"irc",s:"bc",r:"M",u:2,refs:["H308a7DE","ISO:A.5.27","CSF:ID.IM-02","CSF:ID.IM-04"],
+en:{t:"Contingency plans are tested, and lessons learned update the plans.",q:"When did you last run a tabletop or live exercise of the incident response and contingency plans, was clinical leadership involved, and what changed as a result?",a:["Obtain the last exercise report and the list of participants.","Confirm the applications and data criticality ranking exists and drives recovery order.","Trace two lessons-learned actions from the exercise or a real incident to completion."],j:"A plan that has never been exercised usually fails at the first real incident. Testing and criticality analysis are Addressable specifications that most auditors expect to see in a hospital."},
+ar:{t:"اختبار خطط الطوارئ، وتحديثها بالدروس المستفادة.",q:"متى أجريتم آخر تمرين نظري أو فعلي لخطط الاستجابة للحوادث والطوارئ، وهل شاركت القيادة السريرية، وما الذي تغير نتيجة لذلك؟",a:["الحصول على تقرير آخر تمرين وقائمة المشاركين.","التأكد من وجود ترتيب أهمية التطبيقات والبيانات واستخدامه في تحديد ترتيب الاستعادة.","تتبع إجراءين من الدروس المستفادة من التمرين أو حادث فعلي حتى الإنجاز."],j:"الخطة التي لم تُختبر قط تفشل عادةً عند أول حادث حقيقي. والاختبار وتحليل الأهمية مواصفتان قابلتان للمعالجة يتوقع معظم المدققين رؤيتهما في المستشفيات."}},
+/* ===== VEN — Member 4 ===== */
+{id:"VEN-01",d:"ven",s:"legal",r:"H",u:0,refs:["H308b","H314a","ISO:A.5.20","CSF:GV.SC-05"],
+en:{t:"Every vendor handling ePHI has a signed Business Associate Agreement with the required terms.",q:"Does every vendor that creates, receives, maintains or transmits ePHI on your behalf (cloud EHR host, billing, transcription, IT support) have a signed Business Associate Agreement?",a:["Reconcile the vendor list against the BAA register and identify vendors with ePHI access but no BAA.","Check the BAA template includes compliance with the Security Rule, subcontractor flow-down and security incident reporting.","Confirm BAAs are renewed when services change scope."],j:"Sharing ePHI with a vendor without a BAA is itself a compliance failure, and leaves the hospital without contractual control if the vendor is breached. This is Required."},
+ar:{t:"لكل مورد يتعامل مع المعلومات المحمية اتفاقية شريك أعمال موقعة بالشروط المطلوبة.",q:"هل لكل مورد ينشئ أو يستقبل أو يحفظ أو ينقل المعلومات المحمية نيابةً عنكم (مستضيف السجل الصحي السحابي، الفوترة، النسخ الطبي، دعم تقنية المعلومات) اتفاقية شريك أعمال موقعة؟",a:["مطابقة قائمة الموردين مع سجل اتفاقيات شركاء الأعمال وتحديد الموردين الذين لديهم وصول دون اتفاقية.","التحقق من أن نموذج الاتفاقية يتضمن الالتزام بقاعدة الأمن وإلزام المتعاقدين من الباطن والإبلاغ عن الحوادث الأمنية.","التأكد من تجديد الاتفاقيات عند تغير نطاق الخدمة."],j:"مشاركة المعلومات المحمية مع مورد دون اتفاقية شريك أعمال إخفاق في الامتثال بحد ذاته، ويترك المستشفى دون سيطرة تعاقدية إذا تعرض المورد لاختراق. وهذا متطلب إلزامي."}},
+{id:"VEN-02",d:"ven",s:"proc",r:"M",u:2,refs:["ISO:A.5.19","CSF:GV.SC-04","CSF:ID.AM-04"],
+en:{t:"Vendors are inventoried and tiered by how critical and sensitive their service is.",q:"Do you maintain a single inventory of third-party suppliers, tiered by criticality and the sensitivity of data they access?",a:["Obtain the supplier inventory and confirm each vendor has a tier and an internal owner.","Verify tier criteria consider ePHI access, network access and impact on patient care.","Confirm the inventory covers medical device manufacturers and remote-support vendors."],j:"Assessment effort should match risk. Without tiering, the organization either over-assesses minor vendors or misses critical ones."},
+ar:{t:"تسجيل الموردين وتصنيفهم حسب أهمية خدماتهم وحساسيتها.",q:"هل تحتفظون بسجل موحد للموردين الخارجيين مصنف حسب الأهمية وحساسية البيانات التي يصلون إليها؟",a:["الحصول على سجل الموردين والتأكد من أن لكل مورد فئة ومالكًا داخليًا.","التحقق من أن معايير التصنيف تراعي الوصول إلى المعلومات المحمية والوصول إلى الشبكة والأثر على رعاية المرضى.","التأكد من أن السجل يشمل مصنعي الأجهزة الطبية وموردي الدعم عن بُعد."],j:"يجب أن يتناسب جهد التقييم مع المخاطر. وبدون تصنيف إما أن تُقيَّم الجهات الثانوية أكثر من اللازم أو تُغفل الجهات الحرجة."}},
+{id:"VEN-03",d:"ven",s:"proc",r:"M",u:2,refs:["ISO:A.5.19","ISO:A.5.21","CSF:GV.SC-06","CSF:ID.RA-10"],
+en:{t:"Security due diligence is completed before contracts are signed.",q:"What security due diligence is completed before signing with a new critical vendor: questionnaires, SOC 2 or ISO 27001 reports, penetration test summaries, and software bills of materials for medical devices?",a:["Review the pre-contract assessment for 3 recently onboarded critical vendors.","Confirm the security team can block or condition a contract based on findings.","Check that medical device purchases include security requirements in the procurement specification."],j:"Leverage is highest before signature. Once a vendor is embedded in clinical workflows, fixing its security weaknesses is slow and expensive."},
+ar:{t:"إتمام العناية الواجبة الأمنية قبل توقيع العقود.",q:"ما العناية الواجبة الأمنية التي تُستكمل قبل التعاقد مع مورد حرج جديد: استبيانات، تقارير SOC 2 أو ISO 27001، ملخصات اختبار الاختراق، وقوائم مكونات البرمجيات للأجهزة الطبية؟",a:["مراجعة تقييم ما قبل التعاقد لثلاثة موردين حرجين تم التعاقد معهم مؤخرًا.","التأكد من أن فريق الأمن يستطيع إيقاف العقد أو تقييده بناءً على النتائج.","التحقق من أن مشتريات الأجهزة الطبية تتضمن متطلبات أمنية في مواصفات الشراء."],j:"تكون قوة التفاوض في أعلى مستوياتها قبل التوقيع. وبعد اندماج المورد في سير العمل السريري يصبح إصلاح ضعفه الأمني بطيئًا ومكلفًا."}},
+{id:"VEN-04",d:"ven",s:"soc",r:"H",u:1,refs:["ISO:A.5.22","CSF:GV.SC-07","CSF:DE.CM-06"],
+en:{t:"Vendor remote access is controlled, monitored and reassessed.",q:"How do vendors connect remotely to your systems and medical devices, is each session approved and recorded, and how often are critical vendors reassessed?",a:["List all vendor remote-access paths (VPN, remote desktop tools, device vendor portals).","Confirm access is enabled on request, uses MFA and is logged or recorded.","Obtain evidence of annual reassessment for top-tier vendors."],j:"Always-on vendor remote access is a common path into hospital networks, and a vendor's weak security becomes the hospital's exposure."},
+ar:{t:"الوصول عن بُعد للموردين مضبوط ومراقب ويُعاد تقييمه.",q:"كيف يتصل الموردون عن بُعد بأنظمتكم وأجهزتكم الطبية، وهل كل جلسة معتمدة ومسجلة، وكم مرة يُعاد تقييم الموردين الحرجين؟",a:["حصر جميع مسارات الوصول عن بُعد للموردين (VPN، أدوات سطح المكتب البعيد، بوابات موردي الأجهزة).","التأكد من تفعيل الوصول عند الطلب فقط واستخدام المصادقة متعددة العوامل وتسجيل الجلسات.","الحصول على دليل إعادة التقييم السنوي لموردي الفئة الأعلى."],j:"الوصول الدائم للموردين عن بُعد مسار شائع لاختراق شبكات المستشفيات، وضعف أمن المورد يصبح تعرضًا للمستشفى."}},
+{id:"VEN-05",d:"ven",s:"proc",r:"M",u:2,refs:["ISO:A.5.23","CSF:GV.SC-08","CSF:GV.SC-10"],
+en:{t:"Cloud and vendor contracts cover incident cooperation and data return at exit.",q:"Do contracts with cloud and critical vendors define their role in your incident response, and what happens to Cleveland Clinic's ePHI when the contract ends?",a:["Check contracts for incident notification, cooperation and forensic access clauses.","Confirm exit clauses require data return in a usable format and certified destruction.","Verify critical vendors are included in incident response exercises."],j:"Many incidents now start at a supplier. Exit terms prevent patient data from remaining with a former vendor indefinitely."},
+ar:{t:"عقود السحابة والموردين تغطي التعاون في الحوادث وإعادة البيانات عند الإنهاء.",q:"هل تحدد عقود الموردين السحابيين والحرجين دورهم في الاستجابة لحوادثكم، وماذا يحدث لمعلومات كليفلاند كلينك المحمية عند انتهاء العقد؟",a:["التحقق من وجود بنود الإخطار بالحوادث والتعاون والوصول للتحقيق الجنائي في العقود.","التأكد من أن بنود الإنهاء تُلزم بإعادة البيانات بصيغة قابلة للاستخدام وإتلافها بشهادة.","التحقق من إشراك الموردين الحرجين في تمارين الاستجابة للحوادث."],j:"تبدأ حوادث كثيرة اليوم من المورد. وتمنع شروط الإنهاء بقاء بيانات المرضى لدى مورد سابق إلى أجل غير مسمى."}},
+/* ===== PHY — Member 4 ===== */
+{id:"PHY-01",d:"phy",s:"train",r:"M",u:2,refs:["H308a5","ISO:A.6.3","CSF:PR.AT-01","CSF:PR.AT-02"],
+en:{t:"All workforce, including management, receive security training and reminders.",q:"Does every workforce member, including physicians, contractors and executives, complete security awareness training on hire and at least annually, with role-specific training for IT administrators?",a:["Obtain training completion rates by site and role, and the list of overdue staff.","Review the content for phishing, password handling and reporting of incidents.","Review phishing simulation results and follow-up training for repeat clickers."],j:"Most incidents start with a human action. HIPAA requires a training program for all workforce members, including management, with periodic security reminders."},
+ar:{t:"يتلقى جميع الموظفين بمن فيهم الإدارة تدريبًا أمنيًا وتذكيرات دورية.",q:"هل يُكمل كل موظف، بمن في ذلك الأطباء والمتعاقدون والتنفيذيون، تدريب التوعية الأمنية عند التعيين وسنويًا على الأقل، مع تدريب متخصص لمسؤولي تقنية المعلومات؟",a:["الحصول على نسب إتمام التدريب حسب الموقع والدور وقائمة المتأخرين.","مراجعة المحتوى من حيث التصيد والتعامل مع كلمات المرور والإبلاغ عن الحوادث.","مراجعة نتائج محاكاة التصيد والتدريب اللاحق لمن يكررون النقر."],j:"تبدأ معظم الحوادث بتصرف بشري. وتشترط HIPAA برنامج تدريب لجميع الموظفين بمن فيهم الإدارة، مع تذكيرات أمنية دورية."}},
+{id:"PHY-02",d:"phy",s:"hr",r:"M",u:2,refs:["H308a1C","H308a3B","ISO:A.6.1","ISO:A.6.4","CSF:GV.RR-04"],
+en:{t:"Staff are screened before access and sanctioned for policy violations.",q:"Are workforce members screened before receiving access to ePHI, and is there a documented sanction policy that is applied consistently, for example when staff view records without a clinical need?",a:["Review the pre-employment screening procedure for roles with ePHI access, per local law in each country.","Obtain the sanction policy and records of sanctions applied in the last 12 months.","Confirm managers confirm appropriateness of access before HR approves start."],j:"A sanction policy is Required: without consistent consequences, privacy rules are ignored. Screening reduces insider risk before access is granted."},
+ar:{t:"فحص الموظفين قبل منح الوصول ومعاقبة مخالفي السياسات.",q:"هل يُفحص الموظفون قبل منحهم الوصول إلى المعلومات المحمية، وهل توجد سياسة عقوبات موثقة تُطبق باتساق، مثلًا عند اطّلاع موظف على سجلات دون حاجة سريرية؟",a:["مراجعة إجراء الفحص قبل التوظيف للأدوار التي تصل إلى المعلومات المحمية، وفق القانون المحلي لكل دولة.","الحصول على سياسة العقوبات وسجلات العقوبات المطبقة خلال آخر 12 شهرًا.","التأكد من تأكيد المديرين ملاءمة الوصول قبل موافقة الموارد البشرية على بدء العمل."],j:"سياسة العقوبات إلزامية، فبدون عواقب متسقة تُتجاهل قواعد الخصوصية. والفحص يقلل المخاطر الداخلية قبل منح الوصول."}},
+{id:"PHY-03",d:"phy",s:"fac",r:"H",u:1,refs:["H310a","ISO:A.7.1","ISO:A.7.2","CSF:PR.AA-06"],
+en:{t:"Data centres, server rooms and network closets are physically secured.",q:"Who can physically enter data centres, server rooms and network closets in each hospital, how is entry controlled and logged, and how are visitors and contractors escorted?",a:["Walk through one server room and two network closets and check locks, badge readers and signage.","Compare the badge access list for the data centre with current job roles.","Review visitor logs and confirm escort procedures for contractors."],j:"Hospitals are open buildings with heavy foot traffic. A person with physical access to a network closet can bypass most logical controls."},
+ar:{t:"تأمين مراكز البيانات وغرف الخوادم وخزائن الشبكة ماديًا.",q:"من يستطيع الدخول فعليًا إلى مراكز البيانات وغرف الخوادم وخزائن الشبكة في كل مستشفى، وكيف يُضبط الدخول ويُسجَّل، وكيف يُرافَق الزوار والمتعاقدون؟",a:["جولة في غرفة خوادم وخزانتي شبكة والتحقق من الأقفال وقارئات البطاقات واللافتات.","مقارنة قائمة صلاحيات البطاقات لمركز البيانات بالأدوار الوظيفية الحالية.","مراجعة سجلات الزوار والتأكد من إجراءات مرافقة المتعاقدين."],j:"المستشفيات مبانٍ مفتوحة كثيفة الحركة. ومن يصل فعليًا إلى خزانة شبكة يستطيع تجاوز معظم الضوابط المنطقية."}},
+{id:"PHY-04",d:"phy",s:"itops",r:"M",u:2,refs:["H310bc","ISO:A.7.7","ISO:A.8.1"],
+en:{t:"Clinical workstations are positioned and secured to prevent unauthorised viewing.",q:"How are workstations in wards, reception and emergency departments positioned and secured so that patients and visitors cannot view screens or tamper with devices?",a:["Observe screen positioning and privacy filters at reception and nursing stations.","Confirm workstations on wheels and laptops are locked or tethered when unattended.","Review the workstation use policy for permitted functions on each class of workstation."],j:"Shoulder-surfing and unattended devices are everyday privacy risks in open clinical areas. Workstation use and security are both Required standards."},
+ar:{t:"وضع محطات العمل السريرية وتأمينها لمنع الاطلاع غير المصرح به.",q:"كيف تُوضع محطات العمل في الأجنحة والاستقبال والطوارئ وتُؤمَّن بحيث لا يتمكن المرضى والزوار من رؤية الشاشات أو العبث بالأجهزة؟",a:["ملاحظة وضع الشاشات ومرشحات الخصوصية في الاستقبال ومحطات التمريض.","التأكد من قفل محطات العمل المتنقلة والحواسيب المحمولة أو تثبيتها عند تركها.","مراجعة سياسة استخدام محطات العمل للوظائف المسموح بها لكل فئة."],j:"التلصص على الشاشات والأجهزة المتروكة مخاطر خصوصية يومية في المناطق السريرية المفتوحة. ومعيارا استخدام محطات العمل وأمنها إلزاميان."}},
+{id:"PHY-05",d:"phy",s:"fac",r:"L",u:2,refs:["H310a2iv","ISO:A.7.4","CSF:DE.CM-02"],
+en:{t:"Physical security is monitored, and security-related repairs are recorded.",q:"Are sensitive areas covered by CCTV or alarms, and are repairs and changes to doors, locks and walls of secure areas documented?",a:["Confirm CCTV coverage of data centre entrances and retention period of footage.","Review maintenance records for security-related repairs in the last year.","Check that door-held-open and forced-entry alarms are monitored."],j:"Monitoring and maintenance records show that physical controls stay effective over time. This is rated Low because it supports, rather than replaces, the entry controls in PHY-03."},
+ar:{t:"مراقبة الأمن المادي وتسجيل الإصلاحات المتعلقة بالأمن.",q:"هل المناطق الحساسة مغطاة بكاميرات المراقبة أو الإنذارات، وهل تُوثق الإصلاحات والتغييرات على أبواب المناطق الآمنة وأقفالها وجدرانها؟",a:["التأكد من تغطية الكاميرات لمداخل مركز البيانات ومدة الاحتفاظ بالتسجيلات.","مراجعة سجلات الصيانة للإصلاحات المتعلقة بالأمن خلال العام الماضي.","التحقق من مراقبة إنذارات الأبواب المفتوحة والدخول القسري."],j:"تُظهر المراقبة وسجلات الصيانة أن الضوابط المادية تبقى فعالة بمرور الوقت. وصُنّف منخفضًا لأنه يدعم ضوابط الدخول في PHY-03 ولا يحل محلها."}}
+];
+
+/* ---------- UI strings ---------- */
+const T = {
+en:{eyebrow:"BINF 711 · Cybersecurity Audit · Healthcare",title:"Cleveland Clinic — Security Audit Checklist",tabChecklist:"Checklist",tabReport:"Priority Report",tabTeam:"Team & Session",tabStandards:"Standards",
+engTitle:"Engagement scope",engBody:"Client: Cleveland Clinic, a global health system with 23 hospitals and 300 outpatient locations in Ohio, Florida, Nevada, Toronto, London and Abu Dhabi (official figures as of 31 Dec 2025). Scope: the US hospitals as a HIPAA covered entity, and the systems that create, receive, maintain or transmit electronic protected health information (ePHI): EHR, imaging, connected medical devices and cloud services. Academic role-play for GUC BINF 711: not affiliated with or endorsed by Cleveland Clinic, no real assessment was performed, and every status recorded here comes from the classroom session.",engHow:"How to use: read each audit question to the client, record a status, tick verified action items, and add notes. Tap any standard tag to show the exact requirement and source link. Items marked Met can be hidden. The Priority Report ranks everything still open.",
+scaleTitle:"Rating scales",search:"Search items, questions, standards…",allDomains:"All domains",allOwners:"All team members",allRisk:"All risk levels",hideMet:"Hide completed (Met)",
+shown:n=>n+" items shown",q:"Audit question",acts:"Action items",just:"Justification",std:"Standard & control",status:"Status",notes:"Auditor notes",notePh:"Client response, evidence seen, follow-ups…",
+na:"Not assessed",met:"Met",partial:"Partially met",notmet:"Not met",risk:"Risk",urg:"Urgency",owner:"Presenter",stake:"Client owner",
+repTitle:"Prioritised list of unresolved security gaps",repSub:"Ordered by urgency, then risk severity. Includes items marked Not met or Partially met, with their open action items.",inclNA:"Include not-yet-assessed items",copyRep:"Copy report",copyCsv:"Copy as CSV",
+sOpen:"Open gaps",sImm:"Immediate",sHigh:"High risk",sMet:"Met",empty:"No open gaps yet. Mark items as Not met or Partially met on the Checklist tab, or load the sample session from the Team tab.",
+openActs:"Open action items",allActsDone:"All action items verified; confirm closure with the client.",
+teamTitle:"Team split and grading session",teamBody:"Each member owns two domains (10 items, above the 8-item minimum) and leads the questioning for them during the 15–20 minute session. Edit the names below; they are saved in this browser only.",sample:"Load sample session",reset:"Reset all answers",resetConfirm:"Click again to confirm reset",
+member:"Member",domains:"Domains",items:"items",prep:"Prepare to explain",
+stdTitle:"Standards referenced",stdBody:"Primary: HIPAA Security Rule (45 CFR Part 164 Subpart C) and Breach Notification Rule (Subpart D), as currently in force. Supporting: NIST CSF 2.0, ISO/IEC 27001:2022 Annex A, and HHS 405(d) HICP 2023. HIPAA and NIST text is shown verbatim (US government works); ISO text is licensed, so only control titles are shown.",
+fw:"Framework",ref:"Reference",title2:"Requirement",usedIn:"Used in",open:"Open source",close:"Close",
+sampleNote:"Hypothetical practice answers loaded. They are not findings about Cleveland Clinic.",copied:"Copied to clipboard",copyFail:"Select the highlighted text and copy it manually.",resetDone:"All answers cleared",
+isoNote:"ISO/IEC 27001 is a paid standard. The link opens the official ISO catalogue page.",verifyNote:"Text verified against the official source in November 2026."},
+ar:{eyebrow:"BINF 711 · تدقيق الأمن السيبراني · الرعاية الصحية",title:"كليفلاند كلينك — قائمة تدقيق الأمن",tabChecklist:"قائمة التدقيق",tabReport:"تقرير الأولويات",tabTeam:"الفريق والجلسة",tabStandards:"المعايير",
+engTitle:"نطاق المهمة",engBody:"العميل: كليفلاند كلينك، نظام صحي عالمي يضم 23 مستشفى و300 موقع للعيادات الخارجية في أوهايو وفلوريدا ونيفادا وتورنتو ولندن وأبوظبي (أرقام رسمية حتى 31 ديسمبر 2025). النطاق: المستشفيات الأمريكية بصفتها جهة مشمولة بقانون HIPAA، والأنظمة التي تنشئ أو تستقبل أو تحفظ أو ترسل المعلومات الصحية الإلكترونية المحمية: السجل الصحي الإلكتروني والتصوير والأجهزة الطبية المتصلة والخدمات السحابية. محاكاة أكاديمية لمقرر BINF 711 في الجامعة الألمانية بالقاهرة: لا ارتباط بكليفلاند كلينك ولا موافقة منها، ولم يُجرَ أي تقييم حقيقي، وكل حالة مسجلة هنا ناتجة عن جلسة الفصل.",engHow:"طريقة الاستخدام: اقرأ سؤال التدقيق على العميل، وسجّل الحالة، وضع علامة على الإجراءات التي تم التحقق منها، وأضف الملاحظات. اضغط على أي وسم معيار لعرض نص المتطلب ورابط المصدر. يمكن إخفاء البنود المستوفاة. ويرتّب تقرير الأولويات كل ما بقي مفتوحًا.",
+scaleTitle:"مقاييس التقييم",search:"ابحث في البنود والأسئلة والمعايير…",allDomains:"جميع المجالات",allOwners:"جميع أعضاء الفريق",allRisk:"جميع مستويات المخاطر",hideMet:"إخفاء البنود المستوفاة",
+shown:n=>"عدد البنود المعروضة: "+n,q:"سؤال التدقيق",acts:"الإجراءات المطلوبة",just:"المبرر",std:"المعيار والضابط",status:"الحالة",notes:"ملاحظات المدقق",notePh:"رد العميل، الأدلة المطّلع عليها، المتابعات…",
+na:"لم يُقيَّم",met:"مستوفى",partial:"مستوفى جزئيًا",notmet:"غير مستوفى",risk:"المخاطر",urg:"الأولوية الزمنية",owner:"المقدّم",stake:"المسؤول لدى العميل",
+repTitle:"قائمة مرتبة بالفجوات الأمنية غير المعالجة",repSub:"مرتبة حسب الأولوية الزمنية ثم شدة المخاطر. تشمل البنود غير المستوفاة والمستوفاة جزئيًا مع إجراءاتها المفتوحة.",inclNA:"تضمين البنود غير المقيّمة",copyRep:"نسخ التقرير",copyCsv:"نسخ بصيغة CSV",
+sOpen:"فجوات مفتوحة",sImm:"فورية",sHigh:"مخاطر مرتفعة",sMet:"مستوفاة",empty:"لا توجد فجوات مفتوحة بعد. حدّد البنود كغير مستوفاة أو مستوفاة جزئيًا في قائمة التدقيق، أو حمّل جلسة المثال من تبويب الفريق.",
+openActs:"الإجراءات المفتوحة",allActsDone:"تم التحقق من جميع الإجراءات؛ أكّد الإغلاق مع العميل.",
+teamTitle:"تقسيم الفريق وجلسة التقييم",teamBody:"يتولى كل عضو مجالين (10 بنود، أكثر من الحد الأدنى البالغ 8) ويقود الأسئلة فيهما خلال الجلسة التي تستغرق 15–20 دقيقة. عدّل الأسماء أدناه؛ تُحفظ في هذا المتصفح فقط.",sample:"تحميل جلسة مثال",reset:"مسح جميع الإجابات",resetConfirm:"اضغط مرة أخرى لتأكيد المسح",
+member:"العضو",domains:"المجالات",items:"بنود",prep:"الاستعداد لشرح",
+stdTitle:"المعايير المرجعية",stdBody:"الأساسي: قاعدة الأمن في HIPAA (45 CFR الجزء 164 القسم الفرعي C) وقاعدة الإخطار بالاختراق (القسم الفرعي D) بصيغتها السارية حاليًا. الداعمة: NIST CSF 2.0 والملحق A من ISO/IEC 27001:2022 ودليل HICP 2023 من HHS 405(d). يُعرض نص HIPAA وNIST حرفيًا باللغة الإنجليزية؛ ونص ISO مرخّص لذا تُعرض عناوين الضوابط فقط.",
+fw:"الإطار",ref:"المرجع",title2:"المتطلب",usedIn:"مستخدم في",open:"فتح المصدر",close:"إغلاق",
+sampleNote:"تم تحميل إجابات تدريبية افتراضية، وهي ليست نتائج عن كليفلاند كلينك.",copied:"تم النسخ",copyFail:"حدّد النص المظلل وانسخه يدويًا.",resetDone:"تم مسح جميع الإجابات",
+isoNote:"معيار ISO/IEC 27001 مدفوع. يفتح الرابط صفحة الكتالوج الرسمية لدى ISO.",verifyNote:"تم التحقق من النص مقابل المصدر الرسمي في نوفمبر 2026. النص الرسمي باللغة الإنجليزية."}
+};
+const PREP = {
+1:{en:["Required vs Addressable (§164.306(d)(3))","Risk analysis vs risk management","Least privilege & access reviews","Why MFA is expected but not yet named in the rule"],ar:["الإلزامي مقابل القابل للمعالجة (§164.306(d)(3))","تحليل المخاطر مقابل إدارة المخاطر","أقل صلاحية ومراجعات الوصول","لماذا المصادقة متعددة العوامل متوقعة لكنها غير مذكورة صراحة في القاعدة"]},
+2:{en:["Network segmentation & flat-network ransomware spread","SIEM & audit-control review","Patch SLAs and compensating controls","Why active scans are unsafe on in-use medical devices"],ar:["تقسيم الشبكة وانتشار الفدية في الشبكة المسطحة","نظام SIEM ومراجعة ضوابط التدقيق","مهل التحديث والضوابط التعويضية","لماذا الفحص النشط غير آمن على الأجهزة الطبية قيد الاستخدام"]},
+3:{en:["Encryption as Addressable + 'unsecured PHI' safe harbour","Breach notification timelines (60 days, 500 threshold)","Immutable backups & restore testing","Downtime procedures in hospitals"],ar:["التشفير كمواصفة قابلة للمعالجة وتعريف المعلومات غير المؤمّنة","مهل الإخطار بالاختراق (60 يومًا، حد 500)","النسخ غير القابلة للتعديل واختبار الاستعادة","إجراءات التوقف في المستشفيات"]},
+4:{en:["Business Associate Agreement required terms (§164.314)","Vendor tiering and due diligence","Vendor remote access risks","Physical vs logical controls in open hospital buildings"],ar:["الشروط الإلزامية لاتفاقية شريك الأعمال (§164.314)","تصنيف الموردين والعناية الواجبة","مخاطر الوصول عن بُعد للموردين","الضوابط المادية مقابل المنطقية في المباني المفتوحة"]}
+};
+const SAMPLE = {"GRC-01":"partial","GRC-02":"notmet","GRC-03":"met","GRC-04":"met","GRC-05":"partial","IAM-01":"partial","IAM-02":"notmet","IAM-03":"partial","IAM-04":"notmet","IAM-05":"met","NET-01":"notmet","NET-02":"partial","NET-03":"partial","NET-04":"met","NET-05":"met","AVM-01":"partial","AVM-02":"notmet","AVM-03":"notmet","AVM-04":"partial","AVM-05":"met","DAT-01":"partial","DAT-02":"notmet","DAT-03":"partial","DAT-04":"met","DAT-05":"met","IRC-01":"partial","IRC-02":"met","IRC-03":"notmet","IRC-04":"partial","IRC-05":"notmet","VEN-01":"notmet","VEN-02":"partial","VEN-03":"partial","VEN-04":"notmet","VEN-05":"partial","PHY-01":"met","PHY-02":"partial","PHY-03":"partial","PHY-04":"met","PHY-05":"met"};
+
+/* ---------- State ---------- */
+const KEY="cc-audit-v1";
+let S={status:{},acts:{},notes:{},names:["Member 1","Member 2","Member 3","Member 4"],lang:"en",hideMet:false,inclNA:false,tab:"checklist"};
+try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(S,JSON.parse(raw));}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
+const L=()=>S.lang;const t=k=>T[L()][k];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const st=id=>S.status[id]||"na";
+const domOrder=Object.keys(DOMAINS);
+
+function applyLang(){
+  document.documentElement.lang=L();document.documentElement.dir=L()==="ar"?"rtl":"ltr";
+  document.getElementById("langBtn").textContent=L()==="ar"?"English":"العربية";
+  document.querySelectorAll("[data-i]").forEach(el=>{el.textContent=t(el.dataset.i)});
+  document.querySelectorAll("[data-ph]").forEach(el=>{el.placeholder=t(el.dataset.ph)});
+  const fd=document.getElementById("fDomain"),fo=document.getElementById("fOwner"),fr=document.getElementById("fRisk");
+  const keep=[fd.value,fo.value,fr.value];
+  fd.innerHTML=`<option value="">${t("allDomains")}</option>`+domOrder.map(k=>`<option value="${k}">${esc(DOMAINS[k][L()])}</option>`).join("");
+  fo.innerHTML=`<option value="">${t("allOwners")}</option>`+[1,2,3,4].map(m=>`<option value="${m}">${esc(S.names[m-1])}</option>`).join("");
+  fr.innerHTML=`<option value="">${t("allRisk")}</option>`+Object.keys(RISK).map(k=>`<option value="${k}">${RISK[k][L()]}</option>`).join("");
+  fd.value=keep[0];fo.value=keep[1];fr.value=keep[2];
+  document.getElementById("scale").innerHTML=
+    Object.keys(RISK).map(k=>`<span class="pill r-${k}">${t("risk")}: ${RISK[k][L()]}</span><span>${k==="H"?(L()==="ar"?"احتمال مرتفع لتعرض المعلومات المحمية أو تعطّل الرعاية":"Likely exposure of ePHI or disruption of patient care"):k==="M"?(L()==="ar"?"ضعف يزيد الاحتمال أو الأثر، مع وجود ضوابط جزئية":"Weakness that raises likelihood or impact; partial controls exist"):(L()==="ar"?"ضابط داعم؛ أثر محدود إن غاب":"Supporting control; limited impact if missing")}</span>`).join("")+
+    URG.map((u,i)=>`<span class="pill u-pill">${u[L()]}</span><span>${[L()==="ar"?"تعرّض قائم اليوم؛ يُعالج هذا الأسبوع":"Exposure exists today; act this week",L()==="ar"?"خطر مرتفع يحتاج خطة ومالكًا خلال أسبوعين":"High risk needing an owner and plan within two weeks",L()==="ar"?"يُدرج في خطة المعالجة القادمة وميزانيتها":"Schedule into the next remediation plan and budget"][i]}</span>`).join("");
+  document.getElementById("hideMet").checked=S.hideMet;document.getElementById("inclNA").checked=S.inclNA;
+  renderAll();
+}
+
+function chip(key){const r=REFS[key];if(!r)return"";return `<button type="button" class="chip" data-ref="${key}" title="${esc(r.name)}"><b>${esc(r.fw)}</b> ${esc(r.code)}</button>`}
+
+function renderList(){
+  const q=document.getElementById("q").value.trim().toLowerCase(),fd=document.getElementById("fDomain").value,fo=document.getElementById("fOwner").value,fr=document.getElementById("fRisk").value;
+  let html="",shown=0;
+  for(const dk of domOrder){
+    const D=DOMAINS[dk];
+    const all=ITEMS.filter(i=>i.d===dk);
+    const vis=all.filter(i=>{
+      if(fd&&fd!==dk)return false;if(fo&&String(D.m)!==fo)return false;if(fr&&i.r!==fr)return false;
+      if(S.hideMet&&st(i.id)==="met")return false;
+      if(q){const hay=(i.id+" "+i.en.t+" "+i.en.q+" "+i.ar.t+" "+i.ar.q+" "+i.en.a.join(" ")+" "+i.refs.map(k=>REFS[k]?REFS[k].fw+" "+REFS[k].code:"").join(" ")).toLowerCase();if(!hay.includes(q))return false}
+      return true});
+    if(!vis.length)continue;shown+=vis.length;
+    const metN=all.filter(i=>st(i.id)==="met").length;
+    html+=`<div class="domain"><h2>${esc(D[L()])}</h2><span class="meta">${esc(S.names[D.m-1])} · ${metN}/${all.length} ${t("met")}</span></div><div class="items">`;
+    for(const it of vis){
+      const c=it[L()],s=st(it.id),A=S.acts[it.id]||[];
+      html+=`<article class="item ${s==="met"?"is-met":""} ${s!=="na"?"stripe-"+s:""}" id="i-${it.id}">
+      <div class="side"><span class="iid">${it.id}</span>
+        <span class="pill r-${it.r}" title="${t("risk")}">${t("risk")}: ${RISK[it.r][L()]}</span>
+        <span class="pill u-pill" title="${t("urg")}">${URG[it.u][L()]}</span>
+        <span class="owner">${t("stake")}: ${esc(STAKE[it.s][L()])}</span>
+        <span class="owner">${t("owner")}: ${esc(S.names[D.m-1])}</span></div>
+      <div class="body">
+        <p class="tldr">${esc(c.t)}</p>
+        <div><span class="lbl">${t("std")}</span><div class="chips">${it.refs.map(chip).join("")}</div></div>
+        <div><span class="lbl">${t("q")}</span><p class="q">${esc(c.q)}</p></div>
+        <div><span class="lbl">${t("acts")}</span><ul class="acts">${c.a.map((a,k)=>`<li><label><input type="checkbox" id="a-${it.id}-${k}" data-act="${it.id}" data-k="${k}" ${A[k]?"checked":""}><span>${esc(a)}</span></label></li>`).join("")}</ul></div>
+        <div><span class="lbl">${t("just")}</span><p class="just">${esc(c.j)}</p></div>
+        <div><span class="lbl">${t("status")}</span><div class="status">${["na","met","partial","notmet"].map(v=>`<button type="button" data-st="${it.id}" data-v="${v}" aria-pressed="${s===v}">${t(v)}</button>`).join("")}</div></div>
+        <div><label class="lbl" for="n-${it.id}">${t("notes")}</label><textarea class="note" id="n-${it.id}" data-note="${it.id}" rows="1" placeholder="${esc(t("notePh"))}">${esc(S.notes[it.id]||"")}</textarea></div>
+      </div></article>`;
+    }
+    html+="</div>";
+  }
+  document.getElementById("list").innerHTML=html||`<div class="empty">—</div>`;
+  document.getElementById("count").textContent=t("shown")(shown);
+}
+
+function openItems(){
+  return ITEMS.filter(i=>{const s=st(i.id);return s==="notmet"||s==="partial"||(S.inclNA&&s==="na")})
+   .sort((a,b)=>a.u-b.u||RISK[a.r].w-RISK[b.r].w||(st(a.id)==="notmet"?0:1)-(st(b.id)==="notmet"?0:1)||a.id.localeCompare(b.id));
+}
+function renderReport(){
+  const list=openItems();
+  const sm=[[t("sOpen"),list.length],[t("sImm"),list.filter(i=>i.u===0).length],[t("sHigh"),list.filter(i=>i.r==="H").length],[t("sMet"),ITEMS.filter(i=>st(i.id)==="met").length+" / "+ITEMS.length]];
+  document.getElementById("summary").innerHTML=sm.map(([a,b])=>`<div class="stat"><div class="n">${b}</div><div class="t">${a}</div></div>`).join("");
+  if(!list.length){document.getElementById("report").innerHTML=`<div class="empty">${t("empty")}</div>`;return}
+  let html="",n=0;
+  [0,1,2].forEach(u=>{
+    const grp=list.filter(i=>i.u===u);if(!grp.length)return;
+    html+=`<h3 class="tier"><span class="pill u-pill">${URG[u][L()]}</span> <span class="count">${grp.length}</span></h3>`;
+    for(const it of grp){n++;const c=it[L()],A=S.acts[it.id]||[];const open=c.a.filter((_,k)=>!A[k]);
+      html+=`<div class="rrow"><div class="rank">${String(n).padStart(2,"0")}</div><div style="min-width:0">
+      <h3>${it.id} · ${esc(c.t)}</h3>
+      <div class="rmeta"><span class="pill r-${it.r}">${t("risk")}: ${RISK[it.r][L()]}</span><span class="pill" style="background:var(--sunk)">${t(st(it.id))}</span><span>${esc(DOMAINS[it.d][L()])}</span><span>· ${t("stake")}: ${esc(STAKE[it.s][L()])}</span></div>
+      <div class="chips">${it.refs.map(chip).join("")}</div>
+      <span class="lbl" style="margin-top:8px">${t("openActs")}</span>
+      ${open.length?`<ul>${open.map(a=>`<li>${esc(a)}</li>`).join("")}</ul>`:`<p class="note-small">${t("allActsDone")}</p>`}
+      ${S.notes[it.id]?`<p class="note-small">${t("notes")}: ${esc(S.notes[it.id])}</p>`:""}
+      <p class="just" style="margin-top:6px">${esc(c.j)}</p></div></div>`}
+  });
+  document.getElementById("report").innerHTML=html;
+}
+function renderTeam(){
+  document.getElementById("team").innerHTML=[1,2,3,4].map(m=>{
+    const ds=domOrder.filter(k=>DOMAINS[k].m===m);const its=ITEMS.filter(i=>DOMAINS[i.d].m===m);
+    return `<div class="panel member"><span class="eyebrow">${t("member")} ${m}</span>
+      <input id="name-${m}" data-name="${m}" value="${esc(S.names[m-1])}" aria-label="${t("member")} ${m}">
+      <p style="margin-top:8px"><strong>${t("domains")}:</strong> ${ds.map(k=>esc(DOMAINS[k][L()])).join(" · ")} — ${its.length} ${t("items")}</p>
+      <p class="note-small">${its.map(i=>i.id).join(", ")}</p>
+      <span class="lbl" style="margin-top:8px">${t("prep")}</span><ul>${PREP[m][L()].map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>`}).join("");
+}
+function renderStandards(){
+  const used={};ITEMS.forEach(i=>i.refs.forEach(r=>{(used[r]=used[r]||[]).push(i.id)}));
+  const keys=Object.keys(REFS).filter(k=>used[k]||k==="H306d");
+  document.getElementById("stdTable").innerHTML=`<thead><tr><th>${t("fw")}</th><th>${t("ref")}</th><th>${t("title2")}</th><th>${t("usedIn")}</th></tr></thead><tbody>`+
+   keys.map(k=>{const r=REFS[k];return `<tr><td>${esc(r.fw)}</td><td class="mono"><button type="button" class="chip" data-ref="${k}">${esc(r.code)}</button></td><td>${esc(r.name.replace(/^.*?—\s*/,"").replace(/^.*Subcategory\s/,"")+(r.fw==="NIST CSF 2.0"?": "+r.text.replace(/^[^:]+:\s*/,""):""))}</td><td class="mono">${(used[k]||["—"]).join(", ")}</td></tr>`}).join("")+"</tbody>";
+}
+function renderMeter(){
+  const c={met:0,partial:0,notmet:0};ITEMS.forEach(i=>{const s=st(i.id);if(c[s]!==undefined)c[s]++});const N=ITEMS.length,done=c.met+c.partial+c.notmet;
+  document.getElementById("meter").innerHTML=`<div class="bar" role="img" aria-label="${done}/${N}"><i style="width:${c.met/N*100}%;background:var(--met)"></i><i style="width:${c.partial/N*100}%;background:var(--part)"></i><i style="width:${c.notmet/N*100}%;background:var(--gap)"></i></div><span>${done}/${N} ${L()==="ar"?"مُقيَّم":"assessed"}</span>`;
+}
+function renderAll(){renderMeter();renderList();renderReport();renderTeam();renderStandards();showTab(S.tab,true)}
+
+function showTab(name,quiet){S.tab=name;document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===name));
+  ["checklist","report","team","standards"].forEach(v=>document.getElementById("view-"+v).hidden=v!==name);if(!quiet){save();window.scrollTo(0,0)}}
+
+function modal(key){
+  const r=REFS[key];const used=ITEMS.filter(i=>i.refs.includes(key)).map(i=>i.id);
+  const root=document.getElementById("modalRoot");
+  root.innerHTML=`<div class="scrim" id="scrim"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mt">
+    <span class="eyebrow">${esc(r.fw)}</span><h3 id="mt">${esc(r.name)}</h3>
+    <blockquote>${esc(r.text)}</blockquote>
+    <p class="note-small">${r.iso?t("isoNote"):t("verifyNote")}${r.page?(L()==="ar"?" الصفحة ":" Page ")+r.page+" (Appendix A).":""}</p>
+    ${used.length?`<p class="note-small">${t("usedIn")}: ${used.join(", ")}</p>`:""}
+    <div class="row"><a class="btn primary" href="${esc(r.url)}" target="_blank" rel="noopener">${t("open")} ↗</a><button class="btn" type="button" id="mclose">${t("close")}</button></div>
+    <p class="note-small" style="word-break:break-all;direction:ltr;text-align:left">${esc(r.url)}</p></div></div>`;
+  const close=()=>root.innerHTML="";
+  document.getElementById("mclose").onclick=close;document.getElementById("scrim").onclick=e=>{if(e.target.id==="scrim")close()};
+  document.getElementById("mclose").focus();
+}
+function toast(msg){const d=document.createElement("div");d.className="toast";d.textContent=msg;document.body.appendChild(d);setTimeout(()=>d.remove(),2200)}
+function copyText(txt){
+  const fb=()=>{const ta=document.getElementById("copyBuf");ta.style.cssText="position:static;width:100%;height:160px;margin-top:12px";ta.value=txt;ta.removeAttribute("aria-hidden");ta.select();toast(t("copyFail"))};
+  try{navigator.clipboard.writeText(txt).then(()=>toast(t("copied")),fb)}catch(e){fb()}
+}
+function reportText(){
+  const list=openItems();let out=t("title")+"\n"+t("repTitle")+"\n\n";
+  list.forEach((it,i)=>{const c=it[L()],A=S.acts[it.id]||[];out+=`${i+1}. [${URG[it.u][L()]} | ${t("risk")}: ${RISK[it.r][L()]} | ${t(st(it.id))}] ${it.id} — ${c.t}\n   ${t("stake")}: ${STAKE[it.s][L()]}\n   ${t("std")}: ${it.refs.map(k=>REFS[k].fw+" "+REFS[k].code).join("; ")}\n`+c.a.filter((_,k)=>!A[k]).map(a=>"   - "+a).join("\n")+(S.notes[it.id]?`\n   ${t("notes")}: ${S.notes[it.id]}`:"")+"\n\n"});
+  return out;
+}
+function csvText(){
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const rows=[["Rank","ID","Domain","Item","Status","Risk","Urgency","Client owner","Standards","Open action items","Notes"]];
+  openItems().forEach((it,i)=>{const c=it[L()],A=S.acts[it.id]||[];rows.push([i+1,it.id,DOMAINS[it.d][L()],c.t,t(st(it.id)),RISK[it.r][L()],URG[it.u][L()],STAKE[it.s][L()],it.refs.map(k=>REFS[k].fw+" "+REFS[k].code).join("; "),c.a.filter((_,k)=>!A[k]).join(" | "),S.notes[it.id]||""])});
+  return rows.map(r=>r.map(q).join(",")).join("\n");
+}
+
+/* ---------- Events ---------- */
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.tab){showTab(b.dataset.tab);return}
+  if(b.dataset.ref){modal(b.dataset.ref);return}
+  if(b.dataset.st){S.status[b.dataset.st]=b.dataset.v;save();renderMeter();renderList();renderReport();
+    const el=document.getElementById("i-"+b.dataset.st);if(el)el.querySelector(`[data-v="${b.dataset.v}"]`).focus();return}
+});
+document.addEventListener("change",e=>{
+  const el=e.target;
+  if(el.dataset.act){const a=S.acts[el.dataset.act]=S.acts[el.dataset.act]||[];a[+el.dataset.k]=el.checked;save();renderReport();}
+  if(el.id==="hideMet"){S.hideMet=el.checked;save();renderList()}
+  if(el.id==="inclNA"){S.inclNA=el.checked;save();renderReport()}
+  if(["fDomain","fOwner","fRisk"].includes(el.id))renderList();
+  if(el.dataset.name){S.names[+el.dataset.name-1]=el.value||(t("member")+" "+el.dataset.name);save();applyLang()}
+});
+document.addEventListener("input",e=>{const el=e.target;if(el.dataset.note){S.notes[el.dataset.note]=el.value;save()}if(el.id==="q")renderList()});
+document.addEventListener("focusout",e=>{if(e.target.dataset&&e.target.dataset.note)renderReport()});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")document.getElementById("modalRoot").innerHTML=""});
+document.getElementById("langBtn").onclick=()=>{S.lang=L()==="en"?"ar":"en";save();applyLang()};
+document.getElementById("copyRep").onclick=()=>copyText(reportText());
+document.getElementById("copyCsv").onclick=()=>copyText(csvText());
+document.getElementById("sampleBtn").onclick=()=>{S.status=Object.assign({},SAMPLE);S.acts={"GRC-01":[true,true],"IAM-03":[true],"IRC-01":[true,false,false]};S.notes={"IAM-02":"Hypothetical role-play answer (not a real finding): MFA enforced for VPN only.","IRC-03":"Hypothetical role-play answer (not a real finding): no recent full restore test."};save();renderAll();toast(t("sampleNote"))};
+const rb=document.getElementById("resetBtn");let armed=false;
+rb.onclick=()=>{if(!armed){armed=true;rb.textContent=t("resetConfirm");setTimeout(()=>{armed=false;rb.textContent=t("reset")},4000);return}
+  armed=false;S.status={};S.acts={};S.notes={};save();rb.textContent=t("reset");renderAll();toast(t("resetDone"))};
+
+applyLang();
+</script>
